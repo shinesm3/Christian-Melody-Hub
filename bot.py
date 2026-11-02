@@ -314,85 +314,114 @@ ARTICLE URL: {story['link']}
 """
     models_to_try = list(dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]))
 
-    for model_name in models_to_try:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.45,
-                ),
-            )
-            result = parse_json_response(response.text)
-            if not isinstance(result, dict):
-                raise ValueError("Gemini did not return a JSON object.")
+    saw_service_unavailable = False
+    saw_non_service_error = False
 
-            if result.get("relevant") is not True:
-                reason = result.get("skip_reason", "not relevant")
-                print(f"[skip] Gemini editorial check ({model_name}): {reason}")
-                _remember_irrelevant_story(story["link"])
+    for model_name in models_to_try:
+        # One corrective retry is reserved for malformed/short AI output. This is
+        # not a model fallback and does not weaken the editorial word-count rules.
+        attempt_prompt = prompt
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=attempt_prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.35 if attempt else 0.45,
+                    ),
+                )
+                result = parse_json_response(response.text)
+                if not isinstance(result, dict):
+                    raise ValueError("Gemini did not return a JSON object.")
+
+                if result.get("relevant") is not True:
+                    reason = result.get("skip_reason", "not relevant")
+                    print(f"[skip] Gemini editorial check ({model_name}): {reason}")
+                    _remember_irrelevant_story(story["link"])
+                    return None
+
+                title = clean_youtube_text(str(result.get("title_manglish", "")), 95)
+                voice_ml = str(result.get("voice_script_ml", "")).strip()
+                captions = clean_youtube_text(str(result.get("caption_script_manglish", "")), 3000)
+                description = clean_youtube_text(str(result.get("description_manglish", "")), 1200)
+
+                if not title or not voice_ml or not captions:
+                    raise ValueError("AI output is missing title or narration fields.")
+                if not re.search(r"[\\u0D00-\\u0D7F]", voice_ml):
+                    raise ValueError("Voice script is not written in Malayalam script.")
+                if not re.search(r"[A-Za-z]", captions):
+                    raise ValueError("Caption script is not Manglish written with Latin letters.")
+
+                voice_words = len(voice_ml.split())
+                caption_words = len(captions.split())
+                if not 55 <= voice_words <= 110:
+                    raise ValueError(f"Malayalam voice script has {voice_words} words; expected 55-110.")
+                if not 55 <= caption_words <= 115:
+                    raise ValueError(f"Manglish captions have {caption_words} words; expected 55-115.")
+
+                tags = result.get("tags", [])
+                if not isinstance(tags, list):
+                    tags = []
+                tags = [clean_youtube_text(str(tag), 30) for tag in tags[:8]]
+                tags = [re.sub(r"[^a-zA-Z0-9_-]", "", tag) for tag in tags]
+                print(f"[ok] Gemini story generated and validated with {model_name} (attempt {attempt + 1}).")
+                return {
+                    "title": title,
+                    "voice_script_ml": voice_ml,
+                    "caption_script_manglish": captions,
+                    "description": description,
+                    "tags": [tag for tag in tags if tag],
+                }
+
+            except (ValueError, json.JSONDecodeError) as exc:
+                # Ask for a correction using only the supplied facts. If the
+                # source cannot support a full narration, the model must reject it.
+                print(f"[Gemini output validation] {model_name}, attempt {attempt + 1}: {str(exc)[:220]}")
+                if attempt == 0:
+                    attempt_prompt = prompt + """
+
+CORRECTION REQUIRED:
+Your previous JSON response failed validation: """ + str(exc) + """.
+Return the complete JSON again. If relevant=true, write a complete, natural
+Malayalam narration of 55 to 85 whitespace-separated words and matching
+Manglish captions of 55 to 90 words. Expand by explaining only facts already
+present in the supplied headline and RSS summary; do not add background facts,
+dates, quotes, motives, or details from memory. Keep the narration concise and
+non-repetitive. If the supplied source does not contain enough verified detail
+to do this accurately, set relevant=false and explain that the source lacks
+sufficient detail. Do not pad the script with generic filler.
+"""
+                    continue
+                print(f"[skip] {story['link']}: invalid AI output after one correction attempt.")
                 return None
 
-            title = clean_youtube_text(str(result.get("title_manglish", "")), 95)
-            voice_ml = str(result.get("voice_script_ml", "")).strip()
-            captions = clean_youtube_text(str(result.get("caption_script_manglish", "")), 3000)
-            description = clean_youtube_text(str(result.get("description_manglish", "")), 1200)
+            except Exception as exc:
+                error_text = f"{type(exc).__name__}: {str(exc)}"
+                error_upper = error_text.upper()
+                print(f"[Gemini request error] {model_name}: {error_text[:220]}")
 
-            if not title or not voice_ml or not captions:
-                raise ValueError("AI output is missing title or narration fields.")
-            if not re.search(r"[\u0D00-\u0D7F]", voice_ml):
-                raise ValueError("Voice script is not written in Malayalam script.")
-            if not re.search(r"[A-Za-z]", captions):
-                raise ValueError("Caption script is not Manglish written with Latin letters.")
+                if "429" in error_upper or "RESOURCE_EXHAUSTED" in error_upper:
+                    raise GeminiQuotaError(
+                        "Gemini returned 429 RESOURCE_EXHAUSTED. Check Google AI Studio > "
+                        "Usage and billing > Rate limits. Wait for quota reset or review the billing tier."
+                    ) from exc
 
-            voice_words = len(voice_ml.split())
-            caption_words = len(captions.split())
-            if not 55 <= voice_words <= 110:
-                raise ValueError(f"Malayalam voice script has {voice_words} words; expected 55-110.")
-            if not 55 <= caption_words <= 115:
-                raise ValueError(f"Manglish captions have {caption_words} words; expected 55-115.")
+                if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper:
+                    saw_service_unavailable = True
+                    break
 
-            tags = result.get("tags", [])
-            if not isinstance(tags, list):
-                tags = []
-            tags = [clean_youtube_text(str(tag), 30) for tag in tags[:8]]
-            tags = [re.sub(r"[^a-zA-Z0-9_-]", "", tag) for tag in tags]
-            print(f"[ok] Gemini story generated and validated with {model_name}.")
-            return {
-                "title": title,
-                "voice_script_ml": voice_ml,
-                "caption_script_manglish": captions,
-                "description": description,
-                "tags": [tag for tag in tags if tag],
-            }
-        except Exception as exc:
-            error_text = f"{type(exc).__name__}: {str(exc)}"
-            error_upper = error_text.upper()
-            print(f"[Gemini fallback] {model_name}: {error_text[:220]}")
+                # Authentication, bad request, network, or other API errors are
+                # not mislabeled as service-unavailable. Let main() report them.
+                saw_non_service_error = True
+                break
 
-            # A 429 response applies to the API key/project. Stop rather than
-            # trying more models and spending more requests against the quota.
-            if "429" in error_upper or "RESOURCE_EXHAUSTED" in error_upper:
-                raise GeminiQuotaError(
-                    "Gemini returned 429 RESOURCE_EXHAUSTED. Check Google AI Studio > "
-                    "Usage and billing > Rate limits. If the message says current quota "
-                    "exceeded, wait for the quota reset or review the billing tier."
-                ) from exc
-
-            # The SDK retries temporary failures; use the next configured model
-            # for 503s, then stop the run if all model endpoints are unavailable.
-            if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper:
-                continue
-
-            # Invalid output can try the next model, but is never published as a fallback.
-            continue
-
-    raise GeminiServiceUnavailableError(
-        "All configured Gemini models returned service-unavailable errors. "
-        "The next scheduled run can retry."
-    )
-
+    if saw_service_unavailable and not saw_non_service_error:
+        raise GeminiServiceUnavailableError(
+            "Gemini returned a temporary 503/service-unavailable response for all configured models. "
+            "The next scheduled run can retry."
+        )
+    return None
 
 # -------------------------------- Voiceover ---------------------------------
 async def _save_edge_voice(text: str, path: Path):
