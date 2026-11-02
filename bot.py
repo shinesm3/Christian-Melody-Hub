@@ -41,7 +41,7 @@ VIDEO_PRIVACY = os.getenv("VIDEO_PRIVACY", "unlisted").strip().lower()
 ENABLE_UPLOAD = os.getenv("ENABLE_UPLOAD", "true").strip().lower() == "true"
 MAX_PER_DAY = int(os.getenv("MAX_PER_DAY", "4"))
 MAX_STORY_AGE_HOURS = int(os.getenv("MAX_STORY_AGE_HOURS", "96"))
-MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "12"))
+MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "30"))
 MAX_STORIES_TO_SCREEN_PER_RUN = int(os.getenv("MAX_STORIES_TO_SCREEN_PER_RUN", "4"))
 
 SCOPES = [
@@ -63,6 +63,11 @@ FEED_URLS = [
     "https://www.filmibeat.com/rss/feeds/malayalam-fb.xml",
     "https://malayalam.oneindia.com/rss/feeds/malayalam-cinema-fb.xml",
     "https://malayalam.oneindia.com/rss/feeds/malayalam-movie-news-fb.xml",
+    # Additional Malayalam cinema coverage.
+    "https://indianexpress.com/section/entertainment/malayalam/feed/",
+    # Google News discovery feeds surface actress-specific reports across publishers.
+    "https://news.google.com/rss/search?q=%28Malayalam+actress+OR+Mollywood+actress+OR+Malayalam+cinema+actress%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
+    "https://news.google.com/rss/search?q=%28Malayalam+actress+interview+OR+Malayalam+actress+film+update+OR+Mollywood+actress+news%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
 ]
 
 # Edit this list whenever you want to include more Malayalam actresses.
@@ -295,8 +300,12 @@ Return ONLY valid JSON with these keys:
 }}
 
 Only set relevant=true if the story is specifically about a Malayalam actress and the source summary
-contains enough information for a fair short update. Avoid sensational claims. Use an engaging but
-non-defamatory tone. No emojis or hashtags inside the narration.
+contains enough information for a fair short update. A story about an actress's confirmed public work,
+film announcement, interview, award, public appearance, or an attributable public statement is relevant.
+Do not reject a valid actress story merely because the headline is in Malayalam script or the actress's
+name is transliterated differently. Do not treat singers, presenters, influencers, or spouses of actors
+as actresses unless the supplied source establishes their acting work. Avoid sensational claims.
+Use an engaging but non-defamatory tone. No emojis or hashtags inside the narration.
 
 SOURCE: {story['source']}
 HEADLINE: {story['title']}
