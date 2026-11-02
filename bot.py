@@ -721,7 +721,7 @@ def main():
             bump_uploads()
             print("Story marked as posted. State will be saved by GitHub Actions.")
             return  # one upload per workflow run
-        except (YouTubeChannelUploadLimitError, YouTubeApiQuotaError):
+        except (GeminiQuotaError, GeminiServiceUnavailableError, YouTubeChannelUploadLimitError, YouTubeApiQuotaError):
             # These are account/project-wide blocks, not story-specific failures.
             # Stop instead of rendering more videos that cannot upload.
             raise
