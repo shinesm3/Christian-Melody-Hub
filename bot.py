@@ -42,6 +42,7 @@ ENABLE_UPLOAD = os.getenv("ENABLE_UPLOAD", "true").strip().lower() == "true"
 MAX_PER_DAY = int(os.getenv("MAX_PER_DAY", "4"))
 MAX_STORY_AGE_HOURS = int(os.getenv("MAX_STORY_AGE_HOURS", "96"))
 MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "12"))
+MAX_STORIES_TO_SCREEN_PER_RUN = int(os.getenv("MAX_STORIES_TO_SCREEN_PER_RUN", "4"))
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -49,6 +50,7 @@ SCOPES = [
 ]
 STATE_DIR = Path("state")
 POSTED_FILE = STATE_DIR / "posted.json"
+REVIEWED_FILE = STATE_DIR / "reviewed.json"
 COUNT_FILE = STATE_DIR / "daily_count.json"
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
