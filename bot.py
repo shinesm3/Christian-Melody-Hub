@@ -153,6 +153,7 @@ def contains_actress_name(text: str) -> bool:
 # -------------------------------- RSS feeds --------------------------------
 def get_candidate_stories():
     posted = set(load_json(POSTED_FILE, []))
+    reviewed = set(load_json(REVIEWED_FILE, []))
     candidates = []
     headers = {"User-Agent": "Mozilla/5.0 (compatible; PopcornMollywoodBot/1.0; +https://github.com/shinesm3/popcorn-mollywood)"}
     cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_STORY_AGE_HOURS)
@@ -181,7 +182,7 @@ def get_candidate_stories():
                     if isinstance(content_blocks, list) and content_blocks:
                         summary_raw = content_blocks[0].get("value", "")
                 summary = clean_html(summary_raw)
-                if not link or not title or link in posted:
+                if not link or not title or link in posted or link in reviewed:
                     continue
 
                 published_dt = None
@@ -238,6 +239,12 @@ def parse_json_response(text: str) -> dict:
     text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)
     text = re.sub(r"\s*```$", "", text)
     return json.loads(text)
+
+
+def _remember_irrelevant_story(link: str):
+    reviewed = set(load_json(REVIEWED_FILE, []))
+    reviewed.add(link)
+    save_json(REVIEWED_FILE, sorted(reviewed)[-1000:])
 
 
 def generate_story(story: dict):
@@ -305,7 +312,9 @@ ARTICLE URL: {story['link']}
                 raise ValueError("Gemini did not return a JSON object.")
 
             if result.get("relevant") is not True:
-                print(f"[skip] Gemini editorial check ({model_name}): {result.get('skip_reason', 'not relevant')}")
+                reason = result.get("skip_reason", "not relevant")
+                print(f"[skip] Gemini editorial check ({model_name}): {reason}")
+                _remember_irrelevant_story(story["link"])
                 return None
 
             title = clean_youtube_text(str(result.get("title_manglish", "")), 95)
