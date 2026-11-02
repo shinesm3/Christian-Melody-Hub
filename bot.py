@@ -27,7 +27,7 @@ from googleapiclient.errors import HttpError
 from moviepy.editor import AudioFileClip, ImageClip, concatenate_videoclips
 
 # --------------------------------------------------------------------
-# POPCORN MOLLYWOOD - Malayalam actress entertainment Shorts
+# POPCORN MOLLYWOOD - Malayalam movie trailer announcement Shorts
 # Captions/title: Manglish (Malayalam written in Latin letters)
 # Voiceover: Malayalam speech, generated from Malayalam-script narration
 # --------------------------------------------------------------------
@@ -43,7 +43,7 @@ ENABLE_UPLOAD = os.getenv("ENABLE_UPLOAD", "true").strip().lower() == "true"
 MAX_PER_DAY = int(os.getenv("MAX_PER_DAY", "4"))
 MAX_STORY_AGE_HOURS = int(os.getenv("MAX_STORY_AGE_HOURS", "96"))
 MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "30"))
-MAX_STORIES_TO_SCREEN_PER_RUN = int(os.getenv("MAX_STORIES_TO_SCREEN_PER_RUN", "4"))
+MAX_STORIES_TO_SCREEN_PER_RUN = int(os.getenv("MAX_STORIES_TO_SCREEN_PER_RUN", "6"))
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -60,33 +60,23 @@ AUDIO_FILE = Path("voice.mp3")
 VIDEO_FILE = Path("output_video.mp4")
 
 FEED_URLS = [
-    # Publisher-listed Malayalam entertainment/cinema feeds.
+    "https://news.google.com/rss/search?q=%28Malayalam+movie+official+trailer+released+OR+Malayalam+film+trailer+out%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
+    "https://news.google.com/rss/search?q=%28Mollywood+trailer+launch+OR+Malayalam+teaser+released+OR+Malayalam+trailer+launch%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
+    "https://news.google.com/rss/search?q=%28Malayalam+film+official+teaser+OR+Malayalam+movie+trailer+YouTube%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
     "https://www.filmibeat.com/rss/feeds/malayalam-fb.xml",
     "https://malayalam.oneindia.com/rss/feeds/malayalam-cinema-fb.xml",
-    "https://malayalam.oneindia.com/rss/feeds/malayalam-movie-news-fb.xml",
-    # Additional Malayalam cinema coverage.
-    "https://indianexpress.com/section/entertainment/malayalam/feed/",
-    # Google News discovery feeds surface actress-specific reports across publishers.
-    "https://news.google.com/rss/search?q=%28Malayalam+actress+OR+Mollywood+actress+OR+Malayalam+cinema+actress%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
-    "https://news.google.com/rss/search?q=%28Malayalam+actress+interview+OR+Malayalam+actress+film+update+OR+Mollywood+actress+news%29+when%3A7d&hl=en-IN&gl=IN&ceid=IN%3Aen",
 ]
 
-# Edit this list whenever you want to include more Malayalam actresses.
-# Matching is used as a first-pass filter; Gemini then checks the story.
-ACTRESS_KEYWORDS = [
-    "manju warrier", "manju warrior", "parvathy thiruvothu", "parvathy",
-    "nazriya nazim", "nazriya", "nimisha sajayan", "aishwarya lekshmi",
-    "kalyani priyadarshan", "anaswara rajan", "anashwara rajan",
-    "mamitha baiju", "anna ben", "aparna balamurali", "aparana balamurali",
-    "rajisha vijayan", "grace antony", "darshana rajendran", "bhavana",
-    "navya nair", "meera jasmine", "shobana", "urvashi", "nayanthara",
-    "keerthy suresh", "samyuktha", "saniya iyappan", "ahaana krishna",
-    "rima kallingal", "amala paul", "priya prakash varrier", "malavika mohanan",
-    "honey rose", "reba monica john", "anu sithara", "anu emmanuel",
-    "malavika menon", "lakshmi menon", "veena nandakumar", "vincy aloshious",
-    "shivada", "swasika", "poornima indrajith", "mamta mohandas",
-    "lekshmi menon", "leona lishoy", "aishwarya rajesh", "sreenath bhasi"
+TRAILER_KEYWORDS = [
+    "official trailer", "trailer released", "trailer out", "trailer launch",
+    "teaser released", "teaser out", "official teaser", "trailer unveiled",
+    "ട്രെയിലർ", "ടീസർ",
 ]
+
+
+def contains_trailer_signal(text: str) -> bool:
+    haystack = (text or "").casefold()
+    return any(term.casefold() in haystack for term in TRAILER_KEYWORDS)
 
 W, H = 1080, 1920
 FPS = 24
@@ -273,8 +263,8 @@ def get_candidate_stories():
 
                 # Malayalam RSS headlines often contain actress names only in Malayalam
                 # script. The English keyword list is therefore a ranking hint, NOT a gate.
-                english_name_match = contains_actress_name(f"{title} {summary}")
-                if english_name_match:
+                trailer_match = contains_trailer_signal(f"{title} {summary}")
+                if trailer_match:
                     stats["english_name_matches"] += 1
 
                 if len(summary) < 30:
@@ -288,7 +278,7 @@ def get_candidate_stories():
                     "link": link,
                     "source": source_name or "Malayalam entertainment news",
                     "published": published_dt.isoformat() if published_dt else "",
-                    "english_name_match": english_name_match,
+                    "trailer_match": trailer_match,
                 })
 
         except Exception as exc:
@@ -307,7 +297,7 @@ def get_candidate_stories():
         unique[story["link"]] = story
     candidates = list(unique.values())
     candidates.sort(
-        key=lambda item: (bool(item.get("english_name_match")), item.get("published", "")),
+        key=lambda item: (bool(item.get("trailer_match")), item.get("published", "")),
         reverse=True,
     )
     return candidates[:MAX_FEED_ITEMS_TO_CHECK]
@@ -342,7 +332,7 @@ def generate_story(story: dict):
     article_context = fetch_article_context(story)
     prompt = f"""
 You are the editorial writer for a Malayalam cinema entertainment channel named {CHANNEL_NAME}.
-The channel covers MALAYALAM ACTRESSES ONLY. The final video is in Manglish:
+The channel covers newly released MALAYALAM MOVIE TRAILERS AND TEASERS. The final video is in Manglish:
 - title, captions, and description must be Malayalam written using Latin letters (Manglish).
 - voice_script_ml must be natural spoken Malayalam in Malayalam script, suitable for Malayalam text-to-speech.
 - Write numbers, dates, amounts, and abbreviations in the voice script as natural spoken Malayalam words;
@@ -368,7 +358,7 @@ Return ONLY valid JSON with these keys:
   "relevant": true or false,
   "skip_reason": "short reason if relevant=false",
   "title_manglish": "short engaging title, maximum 85 characters",
-  "voice_script_ml": "70 to 90 spoken Malayalam words in Malayalam script",
+  "voice_script_ml": "55 to 80 spoken Malayalam words in Malayalam script",
   "caption_script_manglish": "same narration in Manglish, using Latin letters",
   "description_manglish": "two short Manglish sentences, with source attribution",
   "tags": ["up to 8 concise English or Manglish tags"]
@@ -430,10 +420,10 @@ ARTICLE URL: {story['link']}
 
                 voice_words = len(voice_ml.split())
                 caption_words = len(captions.split())
-                if not 55 <= voice_words <= 110:
-                    raise ValueError(f"Malayalam voice script has {voice_words} words; expected 55-110.")
-                if not 55 <= caption_words <= 115:
-                    raise ValueError(f"Manglish captions have {caption_words} words; expected 55-115.")
+                if not 45 <= voice_words <= 100:
+                    raise ValueError(f"Malayalam voice script has {voice_words} words; expected 45-100.")
+                if not 45 <= caption_words <= 105:
+                    raise ValueError(f"Manglish captions have {caption_words} words; expected 45-105.")
 
                 tags = result.get("tags", [])
                 if not isinstance(tags, list):
@@ -565,7 +555,7 @@ def make_frame(headline: str, caption_chunk: str, index: int, total: int, source
     draw.rounded_rectangle([64, 70, W - 64, 210], radius=28, fill=(112, 24, 39))
     brand_font = get_font(56)
     draw.text((W // 2, 140), CHANNEL_NAME, font=brand_font, fill=(255, 239, 204), anchor="mm")
-    draw.text((W // 2, 250), "MOLLYWOOD ACTRESS UPDATE", font=get_font(28), fill=(226, 188, 116), anchor="mm")
+    draw.text((W // 2, 250), "LATEST TRAILER UPDATE", font=get_font(28), fill=(226, 188, 116), anchor="mm")
 
     # Headline card.
     draw.rounded_rectangle([92, 330, W - 92, 650], radius=30, fill=(43, 24, 31), outline=(164, 117, 57), width=3)
@@ -735,7 +725,7 @@ def upload_to_youtube(video_path: Path, title: str, description: str, tags: list
 
     safe_tags = []
     for tag in (tags or []) + [
-        "Popcorn Mollywood", "Malayalam cinema", "Malayalam actresses", "Manglish", "Shorts"
+        "Popcorn Mollywood", "Malayalam cinema", "Malayalam movie trailers", "Manglish", "Shorts"
     ]:
         clean_tag = clean_youtube_text(str(tag), 30)
         clean_tag = re.sub(r"[^a-zA-Z0-9_ -]", "", clean_tag).strip()
@@ -798,10 +788,10 @@ def main():
         print(f"Daily cap reached ({MAX_PER_DAY}); no upload today.")
         return
 
-    print("Checking Malayalam entertainment RSS feeds...")
+    print("Checking latest Malayalam movie trailer and teaser feeds...")
     candidates = get_candidate_stories()
     if not candidates:
-        print("No new, recent actress-related story with enough RSS detail was found.")
+        print("No new Malayalam trailer or teaser story with enough source detail was found.")
         return
 
     posted = set(load_json(POSTED_FILE, []))
@@ -851,7 +841,7 @@ def main():
                 except OSError:
                     pass
 
-    print("No eligible story was uploaded in this run.")
+    print("No eligible trailer announcement was uploaded in this run.")
 
 
 if __name__ == "__main__":
