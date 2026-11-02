@@ -7,14 +7,14 @@ This project creates typography-based 9:16 videos about publicly reported Malaya
 ## Editorial and publishing safeguards
 
 - RSS sources: Malayalam Filmibeat and OneIndia Malayalam entertainment feeds.
-- An editable actress-name filter in `bot.py` narrows the RSS stories.
-- Gemini checks relevance and creates scripts from the supplied source summary.
+- The English actress-name list in `bot.py` prioritizes known-name matches, but it does not discard Malayalam-script headlines.
+- Gemini screens candidate headlines and summaries (which may be in Malayalam script) for Malayalam-actress relevance before creating a script.
 - The prompt tells Gemini not to invent facts or present unconfirmed personal-life rumours and allegations as established facts.
 - Videos use original text cards, not film clips, celebrity photos, or unlicensed music.
 - Upload visibility is **Unlisted** by default. Review videos before changing the workflow to Public.
 - Maximum one upload per workflow run and four uploads per India calendar day by default.
 
-RSS summaries may be incomplete. Review every Unlisted video and its source before publishing publicly.
+RSS feeds: Filmibeat Malayalam (`https://www.filmibeat.com/rss/feeds/malayalam-fb.xml`) and OneIndia Malayalam Cinema / Movie News feeds. RSS availability and publisher access controls can change. RSS summaries may be incomplete. Review every Unlisted video and its source before publishing publicly.
 
 ## Files
 
