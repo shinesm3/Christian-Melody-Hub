@@ -348,7 +348,7 @@ ARTICLE URL: {story['link']}
 
                 if not title or not voice_ml or not captions:
                     raise ValueError("AI output is missing title or narration fields.")
-                if not re.search(r"[\\u0D00-\\u0D7F]", voice_ml):
+                if not re.search(r"[\u0D00-\u0D7F]", voice_ml):
                     raise ValueError("Voice script is not written in Malayalam script.")
                 if not re.search(r"[A-Za-z]", captions):
                     raise ValueError("Caption script is not Manglish written with Latin letters.")
