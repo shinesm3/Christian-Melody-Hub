@@ -122,21 +122,20 @@ def bump_uploads():
 
 
 def clean_html(value: str) -> str:
-    # Decode escaped HTML first, then strip markup and normalize whitespace.
+    # Decode escaped HTML, remove tags, and normalize whitespace for RSS text.
     value = html.unescape(value or "")
-    value = re.sub(r"<(script|style)[^>]*>.*?</\\1>", " ", value, flags=re.I | re.S)
     value = re.sub(r"<[^>]*>", " ", value)
-    return re.sub(r"\s+", " ", value).strip()
+    return " ".join(value.split())
 
 
 def clean_youtube_text(value: str, limit: int) -> str:
-    # Remove markup, angle brackets, and hidden control characters that can
-    # make YouTube reject title/description metadata.
+    # Remove markup, angle brackets, and non-printable control characters
+    # before submitting titles/descriptions to YouTube.
     value = html.unescape(value or "")
     value = re.sub(r"<[^>]*>", " ", value)
-    value = re.sub(r"[<>]", "", value)
-    value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", value)
-    return re.sub(r"\\s+", " ", value).strip()[:limit]
+    value = value.replace("<", "").replace(">", "")
+    value = "".join(ch for ch in value if ch.isprintable() or ch in "\t\n\r")
+    return " ".join(value.split())[:limit]
 
 
 
