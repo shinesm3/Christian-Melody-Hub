@@ -352,7 +352,7 @@ Return ONLY valid JSON with these keys:
   "relevant": true or false,
   "skip_reason": "short reason if relevant=false",
   "title_manglish": "short engaging title, maximum 85 characters",
-  "voice_script_ml": "55 to 80 spoken Malayalam words in Malayalam script",
+  "voice_script_ml": "25 to 45 spoken Malayalam words in Malayalam script",
   "caption_script_manglish": "same narration in Manglish, using Latin letters",
   "description_manglish": "two short Manglish sentences, with source attribution",
   "tags": ["up to 8 concise English or Manglish tags"]
@@ -412,10 +412,10 @@ ARTICLE URL: {story['link']}
 
                 voice_words = len(voice_ml.split())
                 caption_words = len(captions.split())
-                if not 45 <= voice_words <= 100:
-                    raise ValueError(f"Malayalam voice script has {voice_words} words; expected 45-100.")
-                if not 45 <= caption_words <= 105:
-                    raise ValueError(f"Manglish captions have {caption_words} words; expected 45-105.")
+                if not 20 <= voice_words <= 50:
+                    raise ValueError(f"Malayalam voice script has {voice_words} words; expected 20-50.")
+                if not 20 <= caption_words <= 55:
+                    raise ValueError(f"Manglish captions have {caption_words} words; expected 20-55.")
 
                 tags = result.get("tags", [])
                 if not isinstance(tags, list):
@@ -441,13 +441,12 @@ ARTICLE URL: {story['link']}
 CORRECTION REQUIRED:
 Your previous JSON response failed validation: """ + str(exc) + """.
 Return the complete JSON again. If relevant=true, write a complete, natural
-Malayalam narration of 55 to 85 whitespace-separated words and matching
-Manglish captions of 55 to 90 words. Expand by explaining only facts already
-present in the supplied headline and RSS summary; do not add background facts,
-dates, quotes, motives, or details from memory. Keep the narration concise and
-non-repetitive. If the supplied source does not contain enough verified detail
-to do this accurately, set relevant=false and explain that the source lacks
-sufficient detail. Do not pad the script with generic filler.
+Malayalam narration of 25 to 45 whitespace-separated words and matching
+Manglish captions of 25 to 50 words. Use a short, clear news update suitable
+for a 15-25 second Short. Expand only with facts already present in the supplied
+headline, RSS summary, or extracted article. Do not add background facts, dates,
+quotes, motives, or details from memory. If the source cannot support even a
+short factual update, set relevant=false. Do not pad with generic filler.
 """
                     continue
                 print(f"[skip] {story['link']}: invalid AI output after one correction attempt.")
@@ -781,6 +780,7 @@ def main():
         return
 
     print("Checking latest Malayalam movie trailer and teaser feeds...")
+    print(f"YouTube auto-upload: {'enabled' if ENABLE_UPLOAD else 'disabled'} | visibility={VIDEO_PRIVACY}")
     candidates = get_candidate_stories()
     if not candidates:
         print("No new Malayalam trailer or teaser story with enough source detail was found.")
