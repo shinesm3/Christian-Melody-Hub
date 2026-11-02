@@ -241,6 +241,14 @@ def parse_json_response(text: str) -> dict:
     return json.loads(text)
 
 
+class GeminiQuotaError(RuntimeError):
+    """Gemini reports a 429 quota or rate-limit response."""
+
+
+class GeminiServiceUnavailableError(RuntimeError):
+    """All configured Gemini models were temporarily unavailable."""
+
+
 def _remember_irrelevant_story(link: str):
     reviewed = set(load_json(REVIEWED_FILE, []))
     reviewed.add(link)
@@ -350,11 +358,31 @@ ARTICLE URL: {story['link']}
                 "tags": [tag for tag in tags if tag],
             }
         except Exception as exc:
-            print(f"[Gemini fallback] {model_name}: {type(exc).__name__}: {str(exc)[:180]}")
+            error_text = f"{type(exc).__name__}: {str(exc)}"
+            error_upper = error_text.upper()
+            print(f"[Gemini fallback] {model_name}: {error_text[:220]}")
+
+            # A 429 response applies to the API key/project. Stop rather than
+            # trying more models and spending more requests against the quota.
+            if "429" in error_upper or "RESOURCE_EXHAUSTED" in error_upper:
+                raise GeminiQuotaError(
+                    "Gemini returned 429 RESOURCE_EXHAUSTED. Check Google AI Studio > "
+                    "Usage and billing > Rate limits. If the message says current quota "
+                    "exceeded, wait for the quota reset or review the billing tier."
+                ) from exc
+
+            # The SDK retries temporary failures; use the next configured model
+            # for 503s, then stop the run if all model endpoints are unavailable.
+            if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper:
+                continue
+
+            # Invalid output can try the next model, but is never published as a fallback.
             continue
 
-    print("[skip] All configured Gemini models failed or returned invalid output; no low-quality fallback video will be created.")
-    return None
+    raise GeminiServiceUnavailableError(
+        "All configured Gemini models returned service-unavailable errors. "
+        "The next scheduled run can retry."
+    )
 
 
 # -------------------------------- Voiceover ---------------------------------
