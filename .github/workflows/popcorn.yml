@@ -55,6 +55,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Validate Python syntax
+        if: steps.config.outputs.ready == 'true'
+        run: python -m py_compile bot.py
+
       - name: Create one Manglish Short if an eligible story exists
         if: steps.config.outputs.ready == 'true'
         env:
