@@ -1,92 +1,103 @@
 # Popcorn Mollywood - automated Manglish YouTube Shorts
 
-This starter project creates short, typography-based 9:16 videos about publicly reported Malayalam actress entertainment updates. Titles and on-screen captions are Manglish (Latin letters). The voiceover uses a Malayalam TTS voice and Malayalam-script narration generated from the same story.
+This project creates typography-based 9:16 videos about publicly reported Malayalam actress entertainment updates. Titles and on-screen captions are Manglish (Malayalam written with Latin letters). The voiceover is spoken Malayalam using a Malayalam TTS voice.
 
-## Safety and editorial behaviour
+**The bot runs in GitHub Actions. Your laptop does not need to run or stay on.** The one-time YouTube permission is granted through a browser. Video generation, scheduling and uploads then run in GitHub's cloud.
 
-- Sources are the Malayalam Filmibeat gossip/news feeds and Oneindia Malayalam cinema/movie-news feeds.
-- The first-pass filter uses the editable `ACTRESS_KEYWORDS` list in `bot.py`.
-- Gemini checks whether the story is specifically about a Malayalam actress and whether the supplied RSS summary supports a fair update.
-- It skips thin stories and instructs the model not to present rumours, private-life allegations, invented details, or anonymous claims as facts.
-- The video uses original text cards, not film clips, celebrity photographs, or unlicensed music.
-- YouTube uploads are **UNLISTED** by default. Review them before changing the workflow to `VIDEO_PRIVACY: public`.
-- The bot attempts at most one upload per workflow run and has a default daily limit of four.
+## Editorial and publishing safeguards
 
-This automation is not a substitute for human editorial review. RSS summaries can be incomplete or wrong. Check every unlisted video and the linked source before making it public.
+- RSS sources: Malayalam Filmibeat and OneIndia Malayalam entertainment feeds.
+- An editable actress-name filter in `bot.py` narrows the RSS stories.
+- Gemini checks relevance and creates scripts from the supplied source summary.
+- The prompt tells Gemini not to invent facts or present unconfirmed personal-life rumours and allegations as established facts.
+- Videos use original text cards, not film clips, celebrity photos, or unlicensed music.
+- Upload visibility is **Unlisted** by default. Review videos before changing the workflow to Public.
+- Maximum one upload per workflow run and four uploads per India calendar day by default.
+
+RSS summaries may be incomplete. Review every Unlisted video and its source before publishing publicly.
 
 ## Files
 
-- `bot.py` - RSS filtering, Gemini script generation, Malayalam TTS, video rendering, YouTube upload.
-- `authorize_youtube.py` - one-time local OAuth authorization and channel ID check.
+- `bot.py` - story filtering, Gemini script, Malayalam voiceover, video rendering, YouTube upload.
 - `requirements.txt` - Python packages.
-- `.gitignore` - prevents local credentials and rendered media from being committed.
+- `.gitignore` - excludes local credentials and rendered media.
 - `.github/workflows/popcorn.yml` - two-hour GitHub Actions schedule.
-- `state/posted.json` - links already uploaded.
-- `state/daily_count.json` - upload counter in India time.
+- `state/posted.json` and `state/daily_count.json` - duplicate and daily upload state.
 
-## 1. Create a Gemini API key
+## 1. Gemini
 
-1. Open https://aistudio.google.com/app/apikey
-2. Create an API key.
-3. In the repository, open **Settings -> Secrets and variables -> Actions -> New repository secret**.
-4. Create secret `GEMINI_API_KEY` with the key as its value.
+You already have a Gemini key. Add it as repository secret `GEMINI_API_KEY` under **Settings -> Secrets and variables -> Actions**.
 
-The default model is `gemini-3.8-flash`, currently listed as a stable Gemini API model. To change it, add a repository variable named `GEMINI_MODEL` and set it to a model available to your Gemini API project.
+The default model is `gemini-3.8-flash`. You can override it with repository variable `GEMINI_MODEL` if needed.
 
-## 2. Enable YouTube Data API and create OAuth credentials
+## 2. Create a browser-based YouTube OAuth client
 
-1. Open https://console.cloud.google.com/ and create/select a Google Cloud project.
-2. Enable **YouTube Data API v3** for that project.
-3. Configure the OAuth consent screen for your Google account. Add your account as a test user if the app is in Testing mode.
-4. Create an OAuth client ID with application type **Desktop app**.
-5. Download the JSON file and save it locally in this project folder as `client_secret.json`.
-6. Install the local authorization dependencies: `python -m pip install google-auth-oauthlib google-api-python-client`.
-7. Run: `python authorize_youtube.py`.
-8. In the browser, sign in to the Google account/channel manager for **Popcorn Mollywood** and approve YouTube access.
-9. The script prints the channel name and channel ID, then creates `token.pickle`. It stops if the OAuth login returns more than one channel. Confirm that the single printed channel is Popcorn Mollywood before proceeding.
+No laptop Python, script execution or local token file is needed.
 
-To find/confirm the channel ID, open YouTube Studio for Popcorn Mollywood and go to **Settings -> Channel -> Advanced settings**. The channel ID must match the value printed by `authorize_youtube.py`.
+1. Open https://console.cloud.google.com/ and select the Google Cloud project used for Breach Wire, if you prefer to reuse it.
+2. Confirm **YouTube Data API v3** is enabled.
+3. Open **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID**.
+4. Choose **Web application**.
+5. Give it a name such as `Popcorn Mollywood GitHub Automation`.
+6. Under **Authorized redirect URIs**, add exactly: `https://developers.google.com/oauthplayground`.
+7. Create the client and keep the client ID and client secret private.
+8. If the OAuth consent screen is External and in Testing mode, add your Google account as a test user. Google may show an unverified-app warning during testing.
 
-## 3. Add GitHub Actions secrets and variable
+You may use the same Google account as Breach Wire. The OAuth grant must resolve to Popcorn Mollywood as the YouTube channel identity. If it resolves to another channel, stop.
+
+## 3. Generate a refresh token in your browser
+
+1. Open https://developers.google.com/oauthplayground/
+2. Click the settings/gear icon.
+3. Enable **Use your own OAuth credentials**.
+4. Paste the Web application OAuth Client ID and Client Secret.
+5. Set access type to **Offline** and force a fresh consent/account selection.
+6. In **Input your own scopes**, enter these scopes separated by a space:
+
+   `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly`
+
+7. Click **Authorize APIs**. Sign in with the Google account that manages Popcorn Mollywood. If Google/YouTube presents a channel or Brand Account selector, choose **Popcorn Mollywood**, not Breach Wire.
+8. Click **Exchange authorization code for tokens**.
+9. Copy the **Refresh token** value. Never send it in chat or put it in a normal repository file.
+
+### Verify the channel before enabling uploads
+
+In OAuth Playground Step 3, make a GET request to:
+
+`https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true&maxResults=50`
+
+The response must show Popcorn Mollywood and its exact channel ID. If it shows Breach Wire, another channel, or an unexpected set of channels, stop and resolve the channel identity before proceeding. The YouTube upload API uses the channel identity associated with the OAuth authorization; the video insert request does not accept a target channel ID.
+
+## 4. Add GitHub secrets and variable
 
 Go to repository **Settings -> Secrets and variables -> Actions**.
 
 Create these repository secrets:
 
-- `GEMINI_API_KEY` - your Gemini API key.
-- `CLIENT_SECRET_JSON` - the complete contents of local `client_secret.json`.
-- `TOKEN_PICKLE_B64` - Base64 content of local `token.pickle`.
+- `GEMINI_API_KEY` - your existing Gemini key.
+- `GOOGLE_OAUTH_CLIENT_ID` - Web application OAuth client ID.
+- `GOOGLE_OAUTH_CLIENT_SECRET` - Web application OAuth client secret.
+- `YOUTUBE_REFRESH_TOKEN` - refresh token from OAuth Playground.
 
-On Windows PowerShell, from this project folder, run the following command to copy the Base64 value to your clipboard:
+Create this repository **variable**:
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("token.pickle")) | Set-Clipboard
-```
+- `YOUTUBE_CHANNEL_ID` - exact Popcorn Mollywood channel ID returned by the verification request.
 
-Paste the clipboard contents as the value of `TOKEN_PICKLE_B64`.
+Never paste API keys, client secrets or refresh tokens into chat or commit them to the repository.
 
-Create a repository **variable** (not secret) named `YOUTUBE_CHANNEL_ID` and set it to the channel ID printed by `authorize_youtube.py`.
-
-Never paste API keys, OAuth JSON, or `token.pickle` into chat or commit them to the repository.
-
-## 4. Test the workflow
+## 5. Test
 
 1. Open the repository **Actions** tab.
-2. Select **Popcorn Mollywood**.
-3. Click **Run workflow**.
-4. Open the run and check the logs.
-5. The initial upload is **Unlisted**. Review the generated narration, captions, source link, and channel before making the video public.
+2. Select **Popcorn Mollywood** and click **Run workflow**.
+3. Check the logs. The bot refreshes its credentials and verifies the authorized channel ID before uploading.
+4. The initial videos are **Unlisted**. Review the story, narration, captions, source attribution and destination channel in YouTube Studio.
 
-Only after reviewing test uploads, edit `.github/workflows/popcorn.yml` and change `VIDEO_PRIVACY: unlisted` to `VIDEO_PRIVACY: public`.
+Only after reviewing test uploads should you change `VIDEO_PRIVACY: unlisted` to `VIDEO_PRIVACY: public` in `.github/workflows/popcorn.yml`.
 
-## 5. Schedule
+## 6. Schedule
 
-The workflow runs every two hours using UTC cron (`17 */2 * * *`) and can also be started manually. GitHub scheduled runs can start late; they are not guaranteed to execute at the exact minute.
+GitHub Actions runs the workflow every two hours using UTC cron (`17 */2 * * *`). It can also be run manually. Scheduled runs may start late.
 
 ## Customise actress names and sources
 
-Edit `ACTRESS_KEYWORDS` and `FEED_URLS` near the top of `bot.py`. RSS source availability and feed contents can change. The bot uses a first-pass name filter; new stories may be missed when a headline uses a nickname or only Malayalam-script spelling.
-
-## OAuth note
-
-Google documents that OAuth refresh tokens issued to an external app whose consent screen is in **Testing** can expire after seven days. For long-running automation, review the OAuth publishing status and Google's current verification requirements. If the token expires, run `authorize_youtube.py` again and replace `TOKEN_PICKLE_B64`.
+Edit `ACTRESS_KEYWORDS` and `FEED_URLS` near the top of `bot.py`. Feed availability can change, and name-only filtering can miss headlines that use nicknames or Malayalam-script-only spellings.
