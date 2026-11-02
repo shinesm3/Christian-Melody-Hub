@@ -126,7 +126,7 @@ def clean_html(value: str) -> str:
     value = html.unescape(value or "")
     value = re.sub(r"<(script|style)[^>]*>.*?</\\1>", " ", value, flags=re.I | re.S)
     value = re.sub(r"<[^>]*>", " ", value)
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def clean_youtube_text(value: str, limit: int) -> str:
@@ -135,7 +135,7 @@ def clean_youtube_text(value: str, limit: int) -> str:
     value = html.unescape(value or "")
     value = re.sub(r"<[^>]*>", " ", value)
     value = re.sub(r"[<>]", "", value)
-    value = re.sub(r"[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]", "", value)
+    value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", value)
     return re.sub(r"\\s+", " ", value).strip()[:limit]
 
 
@@ -314,7 +314,7 @@ ARTICLE URL: {story['link']}
 
             if not title or not voice_ml or not captions:
                 raise ValueError("AI output is missing title or narration fields.")
-            if not re.search(r"[\\u0D00-\\u0D7F]", voice_ml):
+            if not re.search(r"[\u0D00-\u0D7F]", voice_ml):
                 raise ValueError("Voice script is not written in Malayalam script.")
             if not re.search(r"[A-Za-z]", captions):
                 raise ValueError("Caption script is not Manglish written with Latin letters.")
@@ -573,7 +573,7 @@ def upload_to_youtube(video_path: Path, title: str, description: str, tags: list
 
     safe_title = clean_youtube_text(title, 100)
     source_note = (
-        f"\\n\\nSource report: {source_url}\\n"
+        f"\n\nSource report: {source_url}\n"
         "This short is an original summary of the linked report. Please refer to the source for full context."
     )
     clean_description = clean_youtube_text(
