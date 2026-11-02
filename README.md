@@ -101,3 +101,8 @@ GitHub Actions runs the workflow every two hours using UTC cron (`17 */2 * * *`)
 ## Customise actress names and sources
 
 Edit `ACTRESS_KEYWORDS` and `FEED_URLS` near the top of `bot.py`. Feed availability can change, and name-only filtering can miss headlines that use nicknames or Malayalam-script-only spellings.
+
+
+## OAuth refresh-token lifetime - important
+
+Google documents that refresh tokens for an External OAuth app in **Testing** expire after 7 days when non-basic scopes such as YouTube access are requested. For long-term automation, review Google's OAuth publishing and verification requirements and publish the consent screen to Production where appropriate; requested scopes may require verification. The OAuth Playground's shared default client may revoke refresh tokens after 24 hours, so always select **Use your own OAuth credentials**. Google may also revoke refresh tokens after user revocation, security changes, or other account policies. If refresh fails, repeat browser authorization and replace the `YOUTUBE_REFRESH_TOKEN` secret.
