@@ -67,7 +67,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
-          VIDEO_PRIVACY: unlisted
+          VIDEO_PRIVACY: private
           ENABLE_UPLOAD: "true"
           MAX_PER_DAY: "4"
           MAX_STORY_AGE_HOURS: "96"
