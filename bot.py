@@ -33,8 +33,8 @@ from moviepy.editor import AudioFileClip, ImageClip, concatenate_videoclips
 
 CHANNEL_NAME = "POPCORN MOLLYWOOD"
 YOUTUBE_HANDLE = "@PopcornMollywood"
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-GEMINI_FALLBACK_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"]
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODELS = []
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 YOUTUBE_CHANNEL_ID = os.getenv("YOUTUBE_CHANNEL_ID", "").strip()
 VIDEO_PRIVACY = os.getenv("VIDEO_PRIVACY", "unlisted").strip().lower()
