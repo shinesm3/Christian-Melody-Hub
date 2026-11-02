@@ -56,10 +56,13 @@ AUDIO_FILE = Path("voice.mp3")
 VIDEO_FILE = Path("output_video.mp4")
 
 FEED_URLS = [
-    "https://malayalam.filmibeat.com/rss/feeds/malayalam-gossips-fb.xml",
-    "https://malayalam.filmibeat.com/rss/feeds/malayalam-news-fb.xml",
+    # Current publisher-listed Malayalam feeds.
+    "https://malayalam.filmibeat.com/rss/feeds/malayalam-fb.xml",
+    "https://malayalam.oneindia.com/rss/feeds/oneindia-malayalam-fb.xml",
     "https://malayalam.oneindia.com/rss/feeds/malayalam-cinema-fb.xml",
     "https://malayalam.oneindia.com/rss/feeds/malayalam-movie-news-fb.xml",
+    # Dedicated Malayalam entertainment feed.
+    "https://indianexpress.com/section/entertainment/malayalam/feed/",
 ]
 
 # Edit this list whenever you want to include more Malayalam actresses.
@@ -143,15 +146,18 @@ def get_candidate_stories():
     cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_STORY_AGE_HOURS)
 
     for feed_url in FEED_URLS:
+        source_name = feed_url
+        stats = {"entries": 0, "actress_matches": 0, "short_summaries": 0, "eligible": 0}
         try:
             response = requests.get(feed_url, headers=headers, timeout=25)
             response.raise_for_status()
             parsed = feedparser.parse(response.content)
-            source_name = clean_html(parsed.feed.get("title", "Entertainment source"))
+            source_name = clean_html(parsed.feed.get("title", "Entertainment source")) or feed_url
             for item in parsed.entries:
+                stats["entries"] += 1
                 link = (item.get("link") or "").strip()
                 title = clean_html(item.get("title", ""))
-                summary = clean_html(item.get("summary", ""))
+                summary = clean_html(item.get("summary", "") or item.get("description", ""))
                 if not link or not title or link in posted:
                     continue
 
@@ -165,10 +171,13 @@ def get_candidate_stories():
                 combined = f"{title} {summary}"
                 if not contains_actress_name(combined):
                     continue
+                stats["actress_matches"] += 1
                 if len(summary) < 45:
                     # A headline alone is too thin a basis for a factual narration.
+                    stats["short_summaries"] += 1
                     continue
 
+                stats["eligible"] += 1
                 candidates.append({
                     "title": title,
                     "summary": summary[:2200],
@@ -178,6 +187,12 @@ def get_candidate_stories():
                 })
         except Exception as exc:
             print(f"[RSS warning] {feed_url}: {str(exc)[:180]}")
+        finally:
+            print(
+                f"[RSS feed] {source_name}: entries={stats['entries']}, "
+                f"actress_matches={stats['actress_matches']}, "
+                f"short_summaries={stats['short_summaries']}, eligible={stats['eligible']}"
+            )
 
     # Recent articles first; de-duplicate links across feeds.
     unique = {}
