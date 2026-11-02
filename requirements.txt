@@ -1,6 +1,6 @@
 feedparser
 requests
-numpy
+numpy<2
 Pillow
 moviepy==1.0.3
 imageio-ffmpeg
