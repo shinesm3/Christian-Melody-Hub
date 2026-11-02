@@ -1,0 +1,70 @@
+name: Popcorn Mollywood
+
+on:
+  schedule:
+    - cron: "17 */2 * * *" # every 2 hours, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: popcorn-mollywood
+  cancel-in-progress: false
+
+jobs:
+  publish-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install system tools and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore private YouTube credentials
+        env:
+          CLIENT_SECRET_JSON: ${{ secrets.CLIENT_SECRET_JSON }}
+          TOKEN_PICKLE_B64: ${{ secrets.TOKEN_PICKLE_B64 }}
+        run: |
+          test -n "$CLIENT_SECRET_JSON" || (echo "Missing CLIENT_SECRET_JSON secret" && exit 1)
+          test -n "$TOKEN_PICKLE_B64" || (echo "Missing TOKEN_PICKLE_B64 secret" && exit 1)
+          printf '%s' "$CLIENT_SECRET_JSON" > client_secret.json
+          printf '%s' "$TOKEN_PICKLE_B64" | base64 --decode > token.pickle
+
+      - name: Create one Manglish Short if an eligible story exists
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          VIDEO_PRIVACY: unlisted
+          ENABLE_UPLOAD: "true"
+          MAX_PER_DAY: "4"
+          MAX_STORY_AGE_HOURS: "96"
+        run: python bot.py
+
+      - name: Save duplicate and daily-upload state
+        if: always()
+        run: |
+          git config user.name "popcorn-mollywood-bot"
+          git config user.email "popcorn-mollywood-bot@users.noreply.github.com"
+          git add state
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Popcorn Mollywood posting state"
+            git push
+          else
+            echo "No state changes to save."
+          fi
