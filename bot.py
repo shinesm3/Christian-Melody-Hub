@@ -123,9 +123,9 @@ def bump_uploads():
 def clean_html(value: str) -> str:
     # Decode escaped HTML first, then strip markup and normalize whitespace.
     value = html.unescape(value or "")
-    value = re.sub(r"<(script|style)[^>]*>.*?</\\1>", " ", value, flags=re.I | re.S)
+    value = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", value, flags=re.I | re.S)
     value = re.sub(r"<[^>]*>", " ", value)
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 
 
