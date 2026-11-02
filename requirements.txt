@@ -1,0 +1,12 @@
+feedparser
+requests
+numpy
+Pillow
+moviepy==1.0.3
+imageio-ffmpeg
+google-genai
+google-auth
+google-auth-oauthlib
+google-api-python-client
+edge-tts
+gTTS
