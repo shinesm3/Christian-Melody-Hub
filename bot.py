@@ -1,6 +1,7 @@
 import asyncio
 import calendar
 import html
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -155,6 +156,79 @@ def contains_actress_name(text: str) -> bool:
     return False
 
 
+class ArticleTextParser(HTMLParser):
+    """Extract readable article paragraphs and basic metadata without extra packages."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.in_paragraph = False
+        self.paragraph_parts = []
+        self.paragraphs = []
+        self.meta_description = ""
+        self.title_parts = []
+        self.in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "p":
+            self.in_paragraph = True
+            self.paragraph_parts = []
+        elif tag == "title":
+            self.in_title = True
+        elif tag == "meta":
+            key = (attrs.get("name") or attrs.get("property") or "").lower()
+            if key in {"description", "og:description", "twitter:description"} and not self.meta_description:
+                self.meta_description = clean_html(attrs.get("content", ""))
+
+    def handle_endtag(self, tag):
+        if tag == "p" and self.in_paragraph:
+            value = clean_html(" ".join(self.paragraph_parts))
+            if len(value) >= 45:
+                self.paragraphs.append(value)
+            self.in_paragraph = False
+            self.paragraph_parts = []
+        elif tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_paragraph:
+            self.paragraph_parts.append(data)
+        if self.in_title:
+            self.title_parts.append(data)
+
+
+def fetch_article_context(story: dict) -> str:
+    """Fetch public article text to avoid writing from a thin RSS teaser alone."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+    }
+    try:
+        response = requests.get(story["link"], headers=headers, timeout=18)
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "").lower()
+        if "html" not in content_type:
+            print("[article] URL did not return HTML; using RSS summary.")
+            return ""
+        parser = ArticleTextParser()
+        parser.feed(response.text[:1_500_000])
+        pieces = []
+        if parser.meta_description:
+            pieces.append(parser.meta_description)
+        pieces.extend(parser.paragraphs)
+        # Deduplicate repeated boilerplate while retaining article order.
+        unique = list(dict.fromkeys(piece for piece in pieces if piece))
+        article_text = " ".join(unique)
+        if len(article_text) > 8000:
+            article_text = article_text[:8000]
+        if len(article_text) >= 250:
+            print(f"[article] Extracted {len(article_text)} characters from the publisher page.")
+            return article_text
+        print("[article] Publisher page had insufficient extractable text; using RSS summary.")
+    except Exception as exc:
+        print(f"[article warning] Could not extract publisher page: {str(exc)[:160]}")
+    return ""
+
+
 # -------------------------------- RSS feeds --------------------------------
 def get_candidate_stories():
     posted = set(load_json(POSTED_FILE, []))
@@ -265,6 +339,10 @@ def generate_story(story: dict):
         raise RuntimeError("Missing GEMINI_API_KEY in GitHub Actions secrets.")
 
     client = genai.Client(api_key=GEMINI_API_KEY)
+    article_context = fetch_article_context(story)
+    source_context = story["summary"]
+    if article_context:
+        source_context += "\\n\\nPUBLISHER ARTICLE TEXT (extracted from the linked public page): " + article_context
     prompt = f"""
 You are the editorial writer for a Malayalam cinema entertainment channel named {CHANNEL_NAME}.
 The channel covers MALAYALAM ACTRESSES ONLY. The final video is in Manglish:
@@ -309,7 +387,7 @@ Use an engaging but non-defamatory tone. No emojis or hashtags inside the narrat
 
 SOURCE: {story['source']}
 HEADLINE: {story['title']}
-RSS SUMMARY: {story['summary']}
+RSS SUMMARY: {story['summary']}\nARTICLE TEXT: {article_context or 'Not available; use the RSS summary only.'}
 ARTICLE URL: {story['link']}
 """
     models_to_try = list(dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]))
