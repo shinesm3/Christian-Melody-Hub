@@ -20,33 +20,44 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check configuration and restore private YouTube credentials
+        id: config
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLIENT_SECRET_JSON: ${{ secrets.CLIENT_SECRET_JSON }}
+          TOKEN_PICKLE_B64: ${{ secrets.TOKEN_PICKLE_B64 }}
+          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] || [ -z "$CLIENT_SECRET_JSON" ] || [ -z "$TOKEN_PICKLE_B64" ] || [ -z "$YOUTUBE_CHANNEL_ID" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Setup is incomplete. Add GEMINI_API_KEY, CLIENT_SECRET_JSON, TOKEN_PICKLE_B64, and YOUTUBE_CHANNEL_ID before enabling uploads."
+            exit 0
+          fi
+          printf '%s' "$CLIENT_SECRET_JSON" > client_secret.json
+          printf '%s' "$TOKEN_PICKLE_B64" | base64 --decode > token.pickle
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Set up Python
+        if: steps.config.outputs.ready == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
 
       - name: Install system tools and fonts
+        if: steps.config.outputs.ready == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
 
       - name: Install Python dependencies
+        if: steps.config.outputs.ready == 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Restore private YouTube credentials
-        env:
-          CLIENT_SECRET_JSON: ${{ secrets.CLIENT_SECRET_JSON }}
-          TOKEN_PICKLE_B64: ${{ secrets.TOKEN_PICKLE_B64 }}
-        run: |
-          test -n "$CLIENT_SECRET_JSON" || (echo "Missing CLIENT_SECRET_JSON secret" && exit 1)
-          test -n "$TOKEN_PICKLE_B64" || (echo "Missing TOKEN_PICKLE_B64 secret" && exit 1)
-          printf '%s' "$CLIENT_SECRET_JSON" > client_secret.json
-          printf '%s' "$TOKEN_PICKLE_B64" | base64 --decode > token.pickle
-
       - name: Create one Manglish Short if an eligible story exists
+        if: steps.config.outputs.ready == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
@@ -57,7 +68,7 @@ jobs:
         run: python bot.py
 
       - name: Save duplicate and daily-upload state
-        if: always()
+        if: always() && steps.config.outputs.ready == 'true'
         run: |
           git config user.name "popcorn-mollywood-bot"
           git config user.email "popcorn-mollywood-bot@users.noreply.github.com"
