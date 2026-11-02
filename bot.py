@@ -3,7 +3,6 @@ import calendar
 import html
 import json
 import os
-import pickle
 import re
 import textwrap
 import time
@@ -20,8 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from google.genai import types
 from google.auth.transport.requests import Request
-from google.auth.exceptions import RefreshError
-from google_auth_oauthlib.flow import InstalledAppFlow
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from googleapiclient.errors import HttpError
@@ -51,8 +49,9 @@ SCOPES = [
 STATE_DIR = Path("state")
 POSTED_FILE = STATE_DIR / "posted.json"
 COUNT_FILE = STATE_DIR / "daily_count.json"
-TOKEN_FILE = Path("token.pickle")
-CLIENT_SECRET_FILE = Path("client_secret.json")
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+YOUTUBE_REFRESH_TOKEN = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
 AUDIO_FILE = Path("voice.mp3")
 VIDEO_FILE = Path("output_video.mp4")
 
@@ -418,30 +417,33 @@ def build_video(headline: str, caption_script: str, audio_path: Path, source: st
 
 # ------------------------------- YouTube API -------------------------------
 def get_youtube_service():
-    if not TOKEN_FILE.exists():
-        raise RuntimeError(
-            "token.pickle is missing. Run authorize_youtube.py on your PC, then add its "
-            "Base64 content as the TOKEN_PICKLE_B64 GitHub Actions secret."
-        )
-    with TOKEN_FILE.open("rb") as handle:
-        credentials = pickle.load(handle)
+    missing = [
+        name for name, value in [
+            ("GOOGLE_OAUTH_CLIENT_ID", GOOGLE_OAUTH_CLIENT_ID),
+            ("GOOGLE_OAUTH_CLIENT_SECRET", GOOGLE_OAUTH_CLIENT_SECRET),
+            ("YOUTUBE_REFRESH_TOKEN", YOUTUBE_REFRESH_TOKEN),
+        ] if not value
+    ]
+    if missing:
+        raise RuntimeError("Missing GitHub Actions secrets: " + ", ".join(missing))
 
-    if not credentials.valid:
-        if credentials.expired and credentials.refresh_token:
-            try:
-                credentials.refresh(Request())
-            except RefreshError as exc:
-                raise RuntimeError(
-                    "YouTube refresh token is no longer valid. Re-run authorize_youtube.py "
-                    "and update TOKEN_PICKLE_B64 in GitHub Secrets."
-                ) from exc
-        else:
-            raise RuntimeError("YouTube OAuth token is invalid. Re-authorize the YouTube channel.")
-        with TOKEN_FILE.open("wb") as handle:
-            pickle.dump(credentials, handle)
+    credentials = Credentials(
+        token=None,
+        refresh_token=YOUTUBE_REFRESH_TOKEN,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=GOOGLE_OAUTH_CLIENT_ID,
+        client_secret=GOOGLE_OAUTH_CLIENT_SECRET,
+        scopes=SCOPES,
+    )
+    try:
+        credentials.refresh(Request())
+    except Exception as exc:
+        raise RuntimeError(
+            "Could not refresh the YouTube OAuth token. Re-authorize in Google OAuth Playground "
+            "and replace the YOUTUBE_REFRESH_TOKEN secret."
+        ) from exc
 
     return build("youtube", "v3", credentials=credentials, cache_discovery=False)
-
 
 def verify_youtube_channel(youtube):
     response = youtube.channels().list(part="id,snippet", mine=True, maxResults=50).execute()
