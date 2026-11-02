@@ -40,7 +40,7 @@ VIDEO_PRIVACY = os.getenv("VIDEO_PRIVACY", "unlisted").strip().lower()
 ENABLE_UPLOAD = os.getenv("ENABLE_UPLOAD", "true").strip().lower() == "true"
 MAX_PER_DAY = int(os.getenv("MAX_PER_DAY", "4"))
 MAX_STORY_AGE_HOURS = int(os.getenv("MAX_STORY_AGE_HOURS", "96"))
-MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "20"))
+MAX_FEED_ITEMS_TO_CHECK = int(os.getenv("MAX_FEED_ITEMS_TO_CHECK", "12"))
 
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -121,9 +121,12 @@ def bump_uploads():
 
 
 def clean_html(value: str) -> str:
-    value = re.sub(r"<[^>]*>", " ", value or "")
-    value = html.unescape(value)
-    return re.sub(r"\s+", " ", value).strip()
+    # Decode escaped HTML first, then strip markup and normalize whitespace.
+    value = html.unescape(value or "")
+    value = re.sub(r"<(script|style)[^>]*>.*?</\\1>", " ", value, flags=re.I | re.S)
+    value = re.sub(r"<[^>]*>", " ", value)
+    return re.sub(r"\\s+", " ", value).strip()
+
 
 
 def contains_actress_name(text: str) -> bool:
@@ -160,9 +163,12 @@ def get_candidate_stories():
                 stats["entries"] += 1
                 link = (item.get("link") or "").strip()
                 title = clean_html(item.get("title", ""))
-                summary = clean_html(
-                    item.get("summary", "") or item.get("description", "") or item.get("content", [{}])[0].get("value", "")
-                )
+                summary_raw = item.get("summary", "") or item.get("description", "") or ""
+                if not summary_raw:
+                    content_blocks = item.get("content") or []
+                    if isinstance(content_blocks, list) and content_blocks:
+                        summary_raw = content_blocks[0].get("value", "")
+                summary = clean_html(summary_raw)
                 if not link or not title or link in posted:
                     continue
 
