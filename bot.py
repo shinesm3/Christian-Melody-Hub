@@ -692,7 +692,9 @@ def main():
         return
 
     posted = set(load_json(POSTED_FILE, []))
-    for story in candidates:
+    batch = candidates[:MAX_STORIES_TO_SCREEN_PER_RUN]
+    print(f"Screening up to {len(batch)} candidate stories this run.")
+    for story in batch:
         print(f"Checking: {story['title']}")
         try:
             generated = generate_story(story)
