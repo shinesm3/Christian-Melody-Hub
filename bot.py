@@ -340,9 +340,6 @@ def generate_story(story: dict):
 
     client = genai.Client(api_key=GEMINI_API_KEY)
     article_context = fetch_article_context(story)
-    source_context = story["summary"]
-    if article_context:
-        source_context += "\\n\\nPUBLISHER ARTICLE TEXT (extracted from the linked public page): " + article_context
     prompt = f"""
 You are the editorial writer for a Malayalam cinema entertainment channel named {CHANNEL_NAME}.
 The channel covers MALAYALAM ACTRESSES ONLY. The final video is in Manglish:
