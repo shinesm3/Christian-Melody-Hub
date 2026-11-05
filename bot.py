@@ -324,6 +324,36 @@ def _remember_irrelevant_story(link: str):
     save_json(REVIEWED_FILE, sorted(reviewed)[-1000:])
 
 
+def generate_gemini_content_with_retry(client, model_name: str, prompt: str, temperature: float):
+    """Retry transient Gemini 503 responses without confusing them with editorial retries."""
+    delays = (2, 5, 10)
+    for attempt, delay in enumerate(delays, start=1):
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=temperature,
+                ),
+            )
+        except Exception as exc:
+            error_upper = f"{type(exc).__name__}: {exc}".upper()
+            is_temporary = (
+                "503" in error_upper
+                or "UNAVAILABLE" in error_upper
+                or "SERVICE_UNAVAILABLE" in error_upper
+                or "INTERNAL" in error_upper and "500" in error_upper
+            )
+            if not is_temporary or attempt == len(delays):
+                raise
+            print(
+                f"[Gemini temporary service error] {model_name}; "
+                f"retry {attempt + 1}/{len(delays)} in {delay}s: {str(exc)[:180]}"
+            )
+            time.sleep(delay)
+
+
 def generate_story(story: dict):
     if not GEMINI_API_KEY:
         raise RuntimeError("Missing GEMINI_API_KEY in GitHub Actions secrets.")
@@ -380,13 +410,9 @@ ARTICLE URL: {story['link']}
         attempt_prompt = prompt
         for attempt in range(2):
             try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=attempt_prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.35 if attempt else 0.45,
-                    ),
+                response = generate_gemini_content_with_retry(
+                    client, model_name, attempt_prompt,
+                    temperature=0.35 if attempt else 0.45,
                 )
                 result = parse_json_response(response.text)
                 if not isinstance(result, dict):
@@ -781,6 +807,15 @@ def main():
 
     print("Checking latest Malayalam movie trailer and teaser feeds...")
     print(f"YouTube auto-upload: {'enabled' if ENABLE_UPLOAD else 'disabled'} | visibility={VIDEO_PRIVACY}")
+
+    # Validate upload authorization before spending Gemini requests or rendering.
+    # A revoked/expired refresh token must be replaced in GitHub Secrets by the owner.
+    if ENABLE_UPLOAD:
+        print("Preflight: validating YouTube OAuth and target channel before content generation...")
+        preflight_youtube = get_youtube_service()
+        verify_youtube_channel(preflight_youtube)
+        print("[preflight passed] YouTube upload authorization and channel are valid.")
+
     candidates = get_candidate_stories()
     if not candidates:
         print("No new Malayalam trailer or teaser story with enough source detail was found.")
