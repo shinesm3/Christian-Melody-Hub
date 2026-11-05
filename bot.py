@@ -57,6 +57,7 @@ SCOPES = [
 STATE_DIR = Path("state")
 AI_CACHE_FILE = STATE_DIR / "ai_cache.json"
 POSTED_FILE = STATE_DIR / "posted.json"
+POSTED_TOPICS_FILE = STATE_DIR / "posted_topics.json"
 REVIEWED_FILE = STATE_DIR / "reviewed.json"
 COUNT_FILE = STATE_DIR / "daily_count.json"
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
@@ -123,6 +124,13 @@ def uploads_today() -> int:
 
 def bump_uploads():
     save_json(COUNT_FILE, {"date": today_ist(), "count": uploads_today() + 1})
+
+
+def normalize_topic_key(value: str) -> str:
+    """Create a conservative title fingerprint to catch duplicate RSS links."""
+    value = (value or "").casefold()
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
 
 
 def clean_html(value: str) -> str:
@@ -942,6 +950,14 @@ def main():
             if not generated:
                 continue
 
+            topic_key = normalize_topic_key(generated["title"])
+            posted_topics = set(load_json(POSTED_TOPICS_FILE, ["praharam teaser released out now"]))
+            if topic_key and topic_key in posted_topics:
+                print(f"[duplicate topic] {generated['title']} was already uploaded; skipping this RSS link.")
+                posted.add(story["link"])
+                save_json(POSTED_FILE, sorted(posted)[-500:])
+                continue
+
             audio_path = make_voice(generated["voice_script_ml"])
             video_path = build_video(
                 generated["title"], generated["caption_script_manglish"],
@@ -959,6 +975,8 @@ def main():
 
             posted.add(story["link"])
             save_json(POSTED_FILE, sorted(posted)[-500:])
+            posted_topics.add(topic_key)
+            save_json(POSTED_TOPICS_FILE, sorted(posted_topics)[-500:])
             bump_uploads()
             print("Story marked as posted. State will be saved by GitHub Actions.")
             return  # one upload per workflow run
