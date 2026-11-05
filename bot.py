@@ -421,7 +421,7 @@ def generate_story(story: dict):
         print("[AI cache] Reusing previously validated story output.")
         return cache[cache_key]
     if not GEMINI_API_KEY and not GROQ_API_KEY:
-        raise RuntimeError("Add at least one AI provider secret: GEMINI_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY.")
+        raise RuntimeError("Add GEMINI_API_KEY or GROQ_API_KEY to the Popcorn Mollywood repository secrets.")
 
     client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
     article_context = fetch_article_context(story)
