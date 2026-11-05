@@ -2,7 +2,7 @@ name: Popcorn Mollywood
 
 on:
   schedule:
-    - cron: "17 */2 * * *" # every 2 hours, UTC
+    - cron: "30 3,9,15 * * *" # three runs daily: 09:00, 15:00, 21:00 IST
   workflow_dispatch:
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
         if: steps.config.outputs.ready == 'true'
         run: python -m py_compile bot.py
 
-      - name: Create one Manglish Short if an eligible story exists
+      - name: Create one original Manglish trailer-breakdown Short if an eligible story exists
         if: steps.config.outputs.ready == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -69,7 +69,7 @@ jobs:
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
           VIDEO_PRIVACY: private
           ENABLE_UPLOAD: "true"
-          MAX_PER_DAY: "4"
+          MAX_PER_DAY: "3"
           MAX_STORY_AGE_HOURS: "96"
         run: python bot.py
 
