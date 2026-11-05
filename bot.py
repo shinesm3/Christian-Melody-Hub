@@ -39,8 +39,6 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GEMINI_FALLBACK_MODELS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash,gemini-2.5-flash-lite").split(",") if m.strip()]
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.5").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 YOUTUBE_CHANNEL_ID = os.getenv("YOUTUBE_CHANNEL_ID", "").strip()
 VIDEO_PRIVACY = os.getenv("VIDEO_PRIVACY", "private").strip().lower()
@@ -398,29 +396,6 @@ def _validate_generated_story(result: dict, provider: str):
             "description": description, "tags": [tag for tag in tags if tag]}
 
 
-def _generate_with_openai(prompt: str):
-    if not OPENAI_API_KEY:
-        print("[AI fallback] OPENAI_API_KEY not configured; skipping OpenAI.")
-        return None
-    response = requests.post(
-        "https://api.openai.com/v1/chat/completions",
-        headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
-        json={
-            "model": OPENAI_MODEL,
-            "messages": [
-                {"role": "system", "content": "Return only a valid JSON object matching the requested schema. Use only supplied source facts."},
-                {"role": "user", "content": prompt},
-            ],
-            "response_format": {"type": "json_object"},
-        },
-        timeout=90,
-    )
-    if response.status_code >= 400:
-        raise RuntimeError(f"OpenAI API HTTP {response.status_code}: {response.text[:300]}")
-    payload = response.json()
-    return parse_json_response(payload["choices"][0]["message"]["content"])
-
-
 def _generate_with_groq(prompt: str, temperature: float = 0.45):
     if not GROQ_API_KEY:
         print("[AI fallback] GROQ_API_KEY not configured; skipping Groq.")
@@ -445,7 +420,7 @@ def generate_story(story: dict):
     if cache_key in cache:
         print("[AI cache] Reusing previously validated story output.")
         return cache[cache_key]
-    if not GEMINI_API_KEY and not OPENAI_API_KEY and not GROQ_API_KEY:
+    if not GEMINI_API_KEY and not GROQ_API_KEY:
         raise RuntimeError("Add at least one AI provider secret: GEMINI_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY.")
 
     client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
@@ -593,21 +568,7 @@ short factual update, set relevant=false. Do not pad with generic filler.
                 break
 
     if saw_service_unavailable or saw_non_service_error or not models_to_try:
-        print("[AI fallback] Gemini models exhausted or unavailable; trying OpenAI.")
-        try:
-            openai_result = _generate_with_openai(prompt)
-            if openai_result is not None:
-                generated = _validate_generated_story(openai_result, "OpenAI")
-                if generated:
-                    cache[cache_key] = generated
-                    save_json(AI_CACHE_FILE, dict(list(cache.items())[-300:]))
-                    return generated
-                print("[skip] OpenAI editorial check: source was not sufficient for a breakdown.")
-                _remember_irrelevant_story(story["link"])
-                return None
-        except Exception as exc:
-            print(f"[OpenAI fallback error] {type(exc).__name__}: {str(exc)[:220]}")
-        print("[AI fallback] Trying Groq if configured.")
+        print("[AI fallback] Gemini models exhausted or unavailable; trying Groq if configured.")
         try:
             groq_result = _generate_with_groq(prompt)
             if groq_result is not None:
