@@ -1,6 +1,7 @@
 import asyncio
 import calendar
 import html
+import hashlib
 from html.parser import HTMLParser
 import json
 import os
@@ -35,7 +36,10 @@ from moviepy.editor import AudioFileClip, ImageClip, concatenate_videoclips
 CHANNEL_NAME = "POPCORN MOLLYWOOD"
 YOUTUBE_HANDLE = "@PopcornMollywood"
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-GEMINI_FALLBACK_MODELS = []
+GEMINI_FALLBACK_MODELS = [m.strip() for m in os.getenv("GEMINI_FALLBACK_MODELS", "gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash,gemini-2.5-flash-lite").split(",") if m.strip()]
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+AI_CACHE_FILE = STATE_DIR / "ai_cache.json"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 YOUTUBE_CHANNEL_ID = os.getenv("YOUTUBE_CHANNEL_ID", "").strip()
 VIDEO_PRIVACY = os.getenv("VIDEO_PRIVACY", "private").strip().lower()
@@ -354,11 +358,64 @@ def generate_gemini_content_with_retry(client, model_name: str, prompt: str, tem
             time.sleep(delay)
 
 
-def generate_story(story: dict):
-    if not GEMINI_API_KEY:
-        raise RuntimeError("Missing GEMINI_API_KEY in GitHub Actions secrets.")
+def _validate_generated_story(result: dict, provider: str):
+    if not isinstance(result, dict):
+        raise ValueError(f"{provider} did not return a JSON object.")
+    if result.get("relevant") is not True:
+        return None
+    title = clean_youtube_text(str(result.get("title_manglish", "")), 95)
+    voice_ml = str(result.get("voice_script_ml", "")).strip()
+    captions = clean_youtube_text(str(result.get("caption_script_manglish", "")), 3000)
+    description = clean_youtube_text(str(result.get("description_manglish", "")), 1200)
+    if not title or not voice_ml or not captions:
+        raise ValueError("AI output is missing title or narration fields.")
+    if not re.search(r"[\\u0D00-\\u0D7F]", voice_ml):
+        raise ValueError("Voice script is not written in Malayalam script.")
+    if not re.search(r"[A-Za-z]", captions):
+        raise ValueError("Caption script is not Manglish written with Latin letters.")
+    voice_words, caption_words = len(voice_ml.split()), len(captions.split())
+    if not 20 <= voice_words <= 50:
+        raise ValueError(f"Malayalam voice script has {voice_words} words; expected 20-50.")
+    if not 20 <= caption_words <= 55:
+        raise ValueError(f"Manglish captions have {caption_words} words; expected 20-55.")
+    tags = result.get("tags", [])
+    if not isinstance(tags, list):
+        tags = []
+    tags = [clean_youtube_text(str(tag), 30) for tag in tags[:8]]
+    tags = [re.sub(r"[^a-zA-Z0-9_-]", "", tag) for tag in tags]
+    print(f"[ok] {provider} story generated and validated.")
+    return {"title": title, "voice_script_ml": voice_ml, "caption_script_manglish": captions,
+            "description": description, "tags": [tag for tag in tags if tag]}
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
+
+def _generate_with_groq(prompt: str, temperature: float = 0.45):
+    if not GROQ_API_KEY:
+        print("[AI fallback] GROQ_API_KEY not configured; skipping Groq.")
+        return None
+    response = requests.post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+        json={"model": GROQ_MODEL, "messages": [{"role": "user", "content": prompt}],
+              "response_format": {"type": "json_object"}, "temperature": temperature},
+        timeout=60,
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(f"Groq API HTTP {response.status_code}: {response.text[:300]}")
+    payload = response.json()
+    content = payload["choices"][0]["message"]["content"]
+    return parse_json_response(content)
+
+
+def generate_story(story: dict):
+    cache = load_json(AI_CACHE_FILE, {})
+    cache_key = hashlib.sha256((story.get("link", "") + story.get("summary", "")).encode("utf-8")).hexdigest()
+    if cache_key in cache:
+        print("[AI cache] Reusing previously validated story output.")
+        return cache[cache_key]
+    if not GEMINI_API_KEY and not GROQ_API_KEY:
+        raise RuntimeError("Add GEMINI_API_KEY or GROQ_API_KEY to the Popcorn Mollywood repository secrets.")
+
+    client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
     article_context = fetch_article_context(story)
     prompt = f"""
 You are the editorial writer for {CHANNEL_NAME}, a Malayalam cinema channel.
@@ -402,7 +459,7 @@ HEADLINE: {story['title']}
 RSS SUMMARY: {story['summary']}\nARTICLE TEXT: {article_context or 'Not available; use the RSS summary only.'}
 ARTICLE URL: {story['link']}
 """
-    models_to_try = list(dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS]))
+    models_to_try = list(dict.fromkeys([GEMINI_MODEL, *GEMINI_FALLBACK_MODELS])) if client else []
 
     saw_service_unavailable = False
     saw_non_service_error = False
@@ -451,14 +508,15 @@ ARTICLE URL: {story['link']}
                     tags = []
                 tags = [clean_youtube_text(str(tag), 30) for tag in tags[:8]]
                 tags = [re.sub(r"[^a-zA-Z0-9_-]", "", tag) for tag in tags]
-                print(f"[ok] Gemini story generated and validated with {model_name} (attempt {attempt + 1}).")
-                return {
-                    "title": title,
-                    "voice_script_ml": voice_ml,
-                    "caption_script_manglish": captions,
-                    "description": description,
+                generated = {
+                    "title": title, "voice_script_ml": voice_ml,
+                    "caption_script_manglish": captions, "description": description,
                     "tags": [tag for tag in tags if tag],
                 }
+                cache[cache_key] = generated
+                save_json(AI_CACHE_FILE, dict(list(cache.items())[-300:]))
+                print(f"[ok] Gemini story generated and validated with {model_name} (attempt {attempt + 1}).")
+                return generated
 
             except (ValueError, json.JSONDecodeError) as exc:
                 # Ask for a correction using only the supplied facts. If the
@@ -492,8 +550,9 @@ short factual update, set relevant=false. Do not pad with generic filler.
                         "Usage and billing > Rate limits. Wait for quota reset or review the billing tier."
                     ) from exc
 
-                if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper:
+                if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper or ("INTERNAL" in error_upper and "500" in error_upper):
                     saw_service_unavailable = True
+                    print(f"[Gemini fallback] {model_name} unavailable; trying the next configured model.")
                     break
 
                 # Authentication, bad request, network, or other API errors are
@@ -501,11 +560,22 @@ short factual update, set relevant=false. Do not pad with generic filler.
                 saw_non_service_error = True
                 break
 
-    if saw_service_unavailable and not saw_non_service_error:
-        raise GeminiServiceUnavailableError(
-            "Gemini returned a temporary 503/service-unavailable response for all configured models. "
-            "The next scheduled run can retry."
-        )
+    if saw_service_unavailable or saw_non_service_error or not models_to_try:
+        print("[AI fallback] Gemini models exhausted or unavailable; trying Groq if configured.")
+        try:
+            groq_result = _generate_with_groq(prompt)
+            if groq_result is not None:
+                generated = _validate_generated_story(groq_result, "Groq")
+                if generated:
+                    cache[cache_key] = generated
+                    save_json(AI_CACHE_FILE, dict(list(cache.items())[-300:]))
+                    return generated
+                print("[skip] Groq editorial check: source was not sufficient for a breakdown.")
+                _remember_irrelevant_story(story["link"])
+                return None
+        except Exception as exc:
+            print(f"[Groq fallback error] {type(exc).__name__}: {str(exc)[:220]}")
+    print("[AI unavailable] All configured AI providers failed for this story; skipping it and continuing to the next candidate.")
     return None
 
 # -------------------------------- Voiceover ---------------------------------
