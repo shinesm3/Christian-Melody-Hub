@@ -369,7 +369,7 @@ def _validate_generated_story(result: dict, provider: str):
     description = clean_youtube_text(str(result.get("description_manglish", "")), 1200)
     if not title or not voice_ml or not captions:
         raise ValueError("AI output is missing title or narration fields.")
-    if not re.search(r"[\\u0D00-\\u0D7F]", voice_ml):
+    if not re.search(r"[\u0D00-\u0D7F]", voice_ml):
         raise ValueError("Voice script is not written in Malayalam script.")
     if not re.search(r"[A-Za-z]", captions):
         raise ValueError("Caption script is not Manglish written with Latin letters.")
@@ -545,10 +545,9 @@ short factual update, set relevant=false. Do not pad with generic filler.
                 print(f"[Gemini request error] {model_name}: {error_text[:220]}")
 
                 if "429" in error_upper or "RESOURCE_EXHAUSTED" in error_upper:
-                    raise GeminiQuotaError(
-                        "Gemini returned 429 RESOURCE_EXHAUSTED. Check Google AI Studio > "
-                        "Usage and billing > Rate limits. Wait for quota reset or review the billing tier."
-                    ) from exc
+                    saw_non_service_error = True
+                    print("[Gemini fallback] quota/rate limit reached; trying another provider if configured.")
+                    break
 
                 if "503" in error_upper or "UNAVAILABLE" in error_upper or "SERVICE_UNAVAILABLE" in error_upper or ("INTERNAL" in error_upper and "500" in error_upper):
                     saw_service_unavailable = True
