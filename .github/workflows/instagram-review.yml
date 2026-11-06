@@ -56,6 +56,9 @@ jobs:
             echo "YOUTUBE_API_KEY is not configured; skipping optional YouTube trend discovery."
           fi
 
+      - name: Check public Malayalam and Tamil music chart metadata
+        run: python music_trends.py
+
       - name: Create original AI scene briefs and review manifest
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -72,7 +75,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add daily_scripts/
           if ! git diff --cached --quiet; then
-            git commit -m "Add daily Popcorn Mollywood Reel scripts"
+            git commit -m "Add daily Popcorn Mollywood Reel scripts and music trends"
             git push
           else
             echo "No new daily scripts to commit."
@@ -85,5 +88,6 @@ jobs:
           path: |
             review_queue/
             trend_discovery.json
+            music_trends.json
           if-no-files-found: warn
           retention-days: 7
