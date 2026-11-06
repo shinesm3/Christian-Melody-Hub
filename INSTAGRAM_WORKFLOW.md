@@ -59,3 +59,10 @@ After the daily script workflow has completed:
 5. The decision is recorded in `approvals/YYYY-MM-DD/reel_NN.json`.
 
 This approval workflow only records your decision. It does not publish to Instagram. A future publishing workflow must check for an APPROVED decision and must not publish rejected or unreviewed Reels.
+
+
+## Malayalam and Tamil soundtrack support
+
+Place original music or tracks you are properly licensed to use in `instagram_assets/music/`. Supported formats: MP3, WAV, M4A, AAC, OGG and FLAC. The renderer cycles through available tracks across Reels, loops/trims each to 30 seconds, and mixes it under Malayalam narration at a lower volume.
+
+The workflow does not search for, download, or attach popular Malayalam/Tamil film songs automatically. Only use commercial songs when you have the required rights for Instagram use; otherwise use original music or tracks whose licence explicitly allows social-media use.
