@@ -4,20 +4,20 @@ This is a **separate, manual-review-first** Instagram preparation pipeline. It d
 
 ## Current behaviour
 
-- Runs once per day to prepare up to four original Malayalam Reel concepts, or manually from GitHub Actions.
+- Runs once per day to prepare up to four original Malayalam glamour, fashion and dance Reel concepts, or manually from GitHub Actions.
 - Uses Gemini (preferred) or Groq (fallback) for Malayalam scripts/captions when their existing repository secrets are configured.
 - Creates a private GitHub Actions artifact containing JSON review packages.
 - Does **not** upload anything to Instagram.
 - Does **not** download movie footage, celebrity clips, celebrity photographs, or copyrighted songs.
-- All depicted characters are fictional adults. Do not prompt generation tools to reproduce a real actress's likeness or voice.
+- All depicted characters are fictional adult Malayali women aged 25+. Content focuses on tasteful glamour, fashion and dance. Do not reproduce a real actress's likeness or voice.
 
 ## Run and review
 
 1. Open **Actions → Popcorn Mollywood - Instagram Review Queue → Run workflow**.
 2. Choose a batch size between 1 and 4.
 3. Open the completed run and download the artifact named `popcorn-instagram-review-<run number>`.
-4. Review each JSON package. It contains a Malayalam narration draft, caption, hashtags, visual prompt and a disclosure that the character is fictional.
-5. This first version creates **review briefs only**, not rendered MP4 videos. A genuinely free video-generation API is not configured in the repository, so it does not claim to create finished cinematic clips.
+4. Review each JSON package. It contains a Malayalam narration draft, glamour/fashion caption, hashtags, visual prompt and a disclosure that the character is fictional.
+5. This version creates **review briefs only**, not rendered MP4 videos. The creative direction is tasteful, non-explicit Malayali glamour/fashion/dance featuring fictional adults. A genuinely free video-generation API is not configured in the repository, so it does not claim to create finished cinematic clips.
 
 ## Before Instagram publishing can be enabled
 
