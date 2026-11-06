@@ -1,34 +1,39 @@
 # Instagram review pipeline
 
-This is a **separate, manual-review-first** Instagram preparation pipeline. It does not change the existing YouTube workflow.
+This is a separate, manual-review-first Instagram preparation pipeline. It does not change the existing YouTube workflow.
 
-## Current behaviour
+## Reel format and workflow
 
-- Runs once per day to prepare up to four original Malayalam glamour, fashion and dance Reel concepts, or manually from GitHub Actions.
-- Uses Gemini (preferred) or Groq (fallback) for Malayalam scripts/captions when their existing repository secrets are configured.
-- Creates a private GitHub Actions artifact containing JSON review packages.
-- Does **not** upload anything to Instagram.
-- Does **not** download movie footage, celebrity clips, celebrity photographs, or copyrighted songs.
-- All depicted characters are fictional adult Malayali women aged 25+. Content focuses on tasteful glamour, fashion and dance. Do not reproduce a real actress's likeness or voice.
+- Prepares up to four original Malayalam glamour, fashion and dance concepts per run.
+- Target output: **30 seconds**, **9:16 vertical**, **1080 × 1920**, **30 fps**.
+- The workflow can render MP4 review videos from media you supply in the repository:
+  - `instagram_assets/reel_01/`
+  - `instagram_assets/reel_02/`
+  - `instagram_assets/reel_03/`
+  - `instagram_assets/reel_04/`
+- Put one or more video clips or images in the matching folder. Supported formats: MP4, MOV, M4V, WEBM, JPG, PNG and WEBP.
+- Use only footage/images you own or are licensed to use. The renderer crops to a vertical frame, arranges the supplied assets into a 30-second sequence, and adds optional Malayalam narration using Edge TTS.
+- If a source folder is empty, the workflow creates the creative brief but skips that MP4. It does not invent or download footage.
+- Completed review MP4s and JSON briefs are stored in a private GitHub Actions artifact for 7 days.
 
 ## Run and review
 
 1. Open **Actions → Popcorn Mollywood - Instagram Review Queue → Run workflow**.
 2. Choose a batch size between 1 and 4.
-3. Open the completed run and download the artifact named `popcorn-instagram-review-<run number>`.
-4. Review each JSON package. It contains a Malayalam narration draft, glamour/fashion caption, hashtags, visual prompt and a disclosure that the character is fictional.
-5. This version creates **review briefs only**, not rendered MP4 videos. The creative direction is tasteful, non-explicit Malayali glamour/fashion/dance featuring fictional adults. A genuinely free video-generation API is not configured in the repository, so it does not claim to create finished cinematic clips.
+3. Add licensed source media to the matching `instagram_assets/reel_NN/` folders and commit it to the repository before running.
+4. Download the private artifact `popcorn-instagram-review-<run number>`.
+5. Watch each MP4 and review the Malayalam narration, caption and hashtags. Nothing is published automatically.
 
-## Before Instagram publishing can be enabled
+## Creative direction and rights
 
-The Instagram account details can be supplied later; do not put passwords or access tokens into chat or source code. For publishing, configure Meta's official Instagram Graph API with:
-- A public Instagram Professional (Creator or Business) account.
-- The required Meta app, permissions and connected Facebook Page.
-- A secure, reachable HTTPS media-hosting location for approved videos (GitHub Actions artifacts are private review files and are not a supported permanent media URL for Instagram publishing).
-- Repository secrets for Meta credentials, added only through **Settings → Secrets and variables → Actions**.
+- Original fictional adult Malayali characters, aged 25+; tasteful glamour, fashion, saree, monsoon, resort and dance edits.
+- Do not imitate a real actress, use celebrity likenesses/voices, or download movie/Instagram clips or copyrighted film songs without permission.
+- The Instagram reference link is a style direction only; the exact source page could not be inspected. This pipeline does not copy its content.
 
-A future publishing workflow must require an explicit manual approval input and must publish only items marked approved. No automatic public publishing is enabled by this change.
+## Instagram publishing
 
-## Cost and quality note
+Publishing remains disabled. To enable it later, the account needs to be a Professional Creator or Business account, connected to a Facebook Page, with a Meta app and the required Instagram Graph API permissions. Approved videos also need a secure, publicly reachable HTTPS media URL; GitHub Actions artifacts are private review files and are not a permanent media host. Add Meta credentials only as GitHub repository Actions secrets, never in chat or source code. Any future publishing step must require explicit manual approval per Reel.
 
-The current Gemini/Groq secrets generate text, not cinematic footage. Video generation requires a separate service or a locally hosted model. Do not add a paid provider or enable billing without an explicit decision. Free web-app credits cannot be assumed to be available to GitHub Actions.
+## Existing YouTube workflow
+
+The existing YouTube workflow is intentionally untouched.
