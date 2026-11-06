@@ -66,3 +66,12 @@ This approval workflow only records your decision. It does not publish to Instag
 Place original music or tracks you are properly licensed to use in `instagram_assets/music/`. Supported formats: MP3, WAV, M4A, AAC, OGG and FLAC. The renderer cycles through available tracks across Reels, loops/trims each to 30 seconds, and mixes it under Malayalam narration at a lower volume.
 
 The workflow does not search for, download, or attach popular Malayalam/Tamil film songs automatically. Only use commercial songs when you have the required rights for Instagram use; otherwise use original music or tracks whose licence explicitly allows social-media use.
+
+
+## Daily Malayalam and Tamil music trend research
+
+- The daily Instagram workflow now runs `music_trends.py` and saves `music_trends.json` in the private run artifact and the dated `daily_scripts/YYYY-MM-DD/` folder.
+- It reads public Apple Music India Top 100 chart metadata and keeps tracks it can reasonably identify as Malayalam or Tamil from genre and artist metadata. This is a shortlist, not a complete language-specific chart.
+- Each candidate includes its chart rank, title, artist and track link, with `CHECK_IN_INSTAGRAM_MUSIC_LIBRARY` and `NOT_LICENSE_VERIFIED` statuses.
+- The workflow never downloads, embeds, or automatically selects a commercial song. Check availability in Instagram's music library and confirm the intended use is permitted before selecting one.
+- If the chart source is unavailable or no language matches are detected, the JSON reports that status instead of inventing recommendations.
