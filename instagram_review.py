@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare and validate private Instagram Reel review packages.
+"""Prepare 30-second private Instagram Reel review packages.
 
-This pipeline deliberately does not download celebrity/movie footage and never
-publishes to Instagram during preparation. It creates original fictional-adult
-scene briefs, Malayalam narration drafts, captions, and a manifest for review.
-Rendered video files can be placed in review_queue/ by a separately approved
-video-generation step once a genuinely free/authorized generator is configured.
+The workflow never downloads celebrity/movie footage or publishes to Instagram.
+It creates original fictional-adult concepts and renders a 30-second vertical
+montage only from media the repository owner supplies in instagram_assets/reel_NN/.
 """
 from __future__ import annotations
 
@@ -138,7 +136,7 @@ def prepare() -> None:
         "status": "PENDING_REVIEW",
         "publication_enabled": False,
         "items": packages,
-        "review_instructions": "Review every script and visual prompt. Render videos through an approved generator, add them as the matching MP4 files, and approve individually before any publishing workflow is enabled.",
+        "review_instructions": "Each Reel target is 30 seconds, 9:16, 1080x1920. Add only media you own or are licensed to use under instagram_assets/reel_NN/. The workflow renders a private review MP4 when source media is present. Approve each Reel manually; nothing is published automatically.",
     }
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Prepared {batch} original review packages. No Instagram publishing was attempted.")
