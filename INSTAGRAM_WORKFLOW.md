@@ -46,3 +46,16 @@ Publishing is **not enabled yet**. The selected rule is manual approval for ever
 ## Existing YouTube workflow
 
 The existing YouTube Shorts workflow is intentionally untouched.
+
+
+## GitHub approval workflow
+
+After the daily script workflow has completed:
+
+1. Open **Actions → Popcorn Mollywood - Reel Approval → Run workflow**.
+2. Enter the date folder exactly as shown under `daily_scripts/` (for example, `2026-11-07`).
+3. Select the Reel number (`01` to `04`).
+4. Select **APPROVED** or **REJECTED**, then run the workflow.
+5. The decision is recorded in `approvals/YYYY-MM-DD/reel_NN.json`.
+
+This approval workflow only records your decision. It does not publish to Instagram. A future publishing workflow must check for an APPROVED decision and must not publish rejected or unreviewed Reels.
