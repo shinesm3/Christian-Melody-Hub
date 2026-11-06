@@ -22,12 +22,12 @@ MANIFEST = QUEUE / "manifest.json"
 MAX_BATCH = 4
 
 SCENES = [
-    ("മഴയുള്ള രാത്രി", "A fictional adult Malayalam heroine waits beneath a bus-stop shelter during monsoon rain; cinematic close-up, reflective mood, tasteful styling."),
-    ("കടൽക്കരയിലെ രഹസ്യം", "A fictional adult woman in a contemporary Kerala coastal town discovers an old letter at sunset; cinematic wide shot, gentle camera movement."),
-    ("നഗരത്തിലെ അവസാന ട്രെയിൻ", "A fictional adult woman misses the last train in a modern Indian city and makes a brave decision; atmospheric neon, tasteful drama."),
-    ("പഴയ തറവാട്ടിലെ വിളക്ക്", "A fictional adult woman returns to an ancestral Kerala home at dusk; a lamp flickers in the courtyard; suspenseful but non-violent cinematic scene."),
-    ("സ്വപ്നത്തിലേക്കുള്ള യാത്ര", "A fictional adult woman prepares for an important performance backstage; focused expression, warm theatrical lighting, uplifting mood."),
-    ("മലയോരത്തിലെ പുലരി", "A fictional adult woman walks through misty Kerala hill country at sunrise; graceful tracking shot, natural landscape, peaceful tone."),
+    ("കേരള ഗ്ലാമർ ഫാഷൻ", "A clearly fictional adult Malayali woman, age 25+, in an elegant contemporary Kerala-inspired fashion look; confident runway walk, cinematic studio lighting, tasteful glamour editorial."),
+    ("മൺസൂൺ ഗ്ലാം ലുക്ക്", "A clearly fictional adult Malayali woman, age 25+, in a stylish monsoon fashion outfit under soft rain; tasteful fashion-film mood, graceful movement, cinematic close-up."),
+    ("ബീച്ച്‌വെയർ ഫാഷൻ എഡിറ്റ്", "A clearly fictional adult Malayali woman, age 25+, wearing tasteful fashionable resort/beachwear at a Kerala coastline; confident walk, golden-hour light, non-explicit fashion editorial."),
+    ("സാരി ഗ്ലാമർ ട്രാൻസ്ഫർമേഷൻ", "A clearly fictional adult Malayali woman, age 25+, showcasing an elegant modern saree look; graceful turn, flowing fabric, premium fashion-commercial lighting."),
+    ("സിനിമാറ്റിക് ഡാൻസ് ലുക്ക്", "A clearly fictional adult Malayali woman, age 25+, performing a short stylish dance in fashionable contemporary attire; energetic but tasteful choreography, full-body camera framing."),
+    ("നൈറ്റ് ഔട്ട് ഗ്ലാം", "A clearly fictional adult Malayali woman, age 25+, in a sophisticated evening outfit at a city rooftop; confident pose, tasteful glamorous styling, cinematic bokeh."),
 ]
 
 def require_model_key() -> bool:
@@ -65,7 +65,7 @@ def generate_with_groq(prompt: str) -> dict | None:
                 "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
                 "temperature": 0.8,
                 "messages": [
-                    {"role": "system", "content": "Return only valid JSON. Create original, respectful Malayalam entertainment content. All characters must be clearly fictional adults aged 25 or older. Do not imitate or identify a real actor or actress. Do not include sexualized nudity or non-consensual scenarios."},
+                    {"role": "system", "content": "Return only valid JSON. Return only valid JSON. Create original Malayalam glamour, fashion and dance Reel concepts. All characters must be clearly fictional adult women aged 25 or older. Do not imitate or identify any real actress or celebrity. Keep the styling confident, attractive, sensual only in a tasteful non-explicit fashion-editorial way. No nudity, sexual activity, fetish framing, non-consensual scenarios or minors."},
                     {"role": "user", "content": prompt},
                 ],
             },
@@ -103,8 +103,8 @@ Suggested seed title: {mal_title}
             "title_ml": mal_title,
             "title_en": "An Original Malayalam Cinematic Moment",
             "narration_ml": "ചില നിമിഷങ്ങൾ നമ്മുടെ ജീവിതത്തിൽ പുതിയൊരു അധ്യായം തുറക്കുന്നു. ധൈര്യത്തോടെ മുന്നോട്ട് പോകൂ.",
-            "caption_ml": "ഒരു പുതിയ സിനിമാറ്റിക് അനുഭവം. ഇത് പൂർണ്ണമായും സൃഷ്ടിച്ചെടുത്ത സാങ്കൽപ്പിക രംഗമാണ്.",
-            "hashtags": ["#MalayalamReels", "#MollywoodStyle", "#AIShortFilm", "#KeralaStories", "#OriginalContent"],
+            "caption_ml": "മലയാളി ഗ്ലാമർ ഫാഷൻ എഡിറ്റ് ✨ സാങ്കൽപ്പിക AI കഥാപാത്രം.",
+            "hashtags": ["#MalayaliGlamour", "#MalayalamReels", "#KeralaFashion", "#AIFashion", "#OriginalContent"],
             "visual_prompt": visual + " Vertical 9:16, 1080x1920, 6-10 seconds, realistic cinematic lighting, natural movement, fictional adult character, no text or logos.",
             "audio_direction": "Original Malayalam narration and royalty-free/original background ambience only.",
         }
