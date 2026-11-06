@@ -2,7 +2,7 @@ name: Popcorn Mollywood - Instagram Review Queue
 
 on:
   schedule:
-    - cron: "15 2 * * *" # Daily generation slot; currently queues original AI scene briefs for review
+    - cron: "15 2 * * *" # Daily preparation; nothing is published
   workflow_dispatch:
     inputs:
       batch_size:
@@ -46,7 +46,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Discover recent popular YouTube topics (metadata only)\n        env:\n          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}\n        run: python youtube_trends.py\n\n      - name: Create original AI scene briefs and review manifest
+      - name: Discover popular YouTube topics (optional, metadata only)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          if [ -n "$YOUTUBE_API_KEY" ]; then
+            python youtube_trends.py
+          else
+            echo "YOUTUBE_API_KEY is not configured; skipping optional YouTube trend discovery."
+          fi
+
+      - name: Create original AI scene briefs and review manifest
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -60,6 +70,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: popcorn-instagram-review-${{ github.run_number }}
-          path: |\n            review_queue/\n            trend_discovery.json
-          if-no-files-found: error
+          path: |
+            review_queue/
+            trend_discovery.json
+          if-no-files-found: warn
           retention-days: 7
