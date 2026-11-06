@@ -43,10 +43,16 @@ def render_one(index: int, brief: dict) -> bool:
     if not files:
         print(f"[info] No source media in {folder}; skipping MP4.")
         return False
+
+    # Select a user-supplied original/licensed Malayalam or Tamil track.
+    music_dir = ASSETS / "music"
+    music_exts = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
+    music_files = sorted(p for p in music_dir.glob("*") if p.is_file() and p.suffix.lower() in music_exts) if music_dir.exists() else []
+    music = music_files[(index - 1) % len(music_files)] if music_files else None
+
     output = QUEUE / f"reel_{index:02d}.mp4"
+    silent = QUEUE / f"reel_{index:02d}_silent.mp4"
     narration = QUEUE / f"reel_{index:02d}_voice.mp3"
-    # Use a 30-second timeline with each supplied asset contributing an equal
-    # segment. Images are held as stills; video is trimmed/looped as required.
     segment = DURATION / len(files)
     filters = []
     inputs = []
@@ -65,18 +71,42 @@ def render_one(index: int, brief: dict) -> bool:
     cmd = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
            "-map", "[outv]", "-an", "-c:v", "libx264", "-preset", "veryfast",
            "-crf", "21", "-r", str(FPS), "-pix_fmt", "yuv420p",
-           "-t", str(DURATION), str(output)]
+           "-t", str(DURATION), str(silent)]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
+
     has_voice = asyncio.run(make_narration(str(brief.get("narration_ml", "")), narration))
-    if has_voice:
-        voiced = output.with_name(output.stem + "_voiced.mp4")
+    if music:
+        audio_inputs = ["-stream_loop", "-1", "-i", str(music)]
+        if has_voice:
+            audio_inputs += ["-i", str(narration)]
+            audio_filter = (
+                f"[1:a]volume=0.20,atrim=duration={DURATION}[music];"
+                f"[2:a]volume=1.0,apad,atrim=duration={DURATION}[voice];"
+                "[music][voice]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+            )
+        else:
+            audio_filter = f"[1:a]volume=0.22,atrim=duration={DURATION}[aout]"
         subprocess.run([
-            "ffmpeg", "-y", "-i", str(output), "-i", str(narration),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-            "-b:a", "192k", "-shortest", "-t", str(DURATION), str(voiced)
+            "ffmpeg", "-y", "-i", str(silent), *audio_inputs,
+            "-filter_complex", audio_filter,
+            "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "192k", "-t", str(DURATION),
+            "-movflags", "+faststart", str(output)
         ], check=True, capture_output=True, text=True)
-        voiced.replace(output)
-        narration.unlink(missing_ok=True)
+        print(f"[ok] Added original/licensed soundtrack: {music.name}")
+    elif has_voice:
+        subprocess.run([
+            "ffmpeg", "-y", "-i", str(silent), "-i", str(narration),
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
+            "-b:a", "192k", "-t", str(DURATION), "-movflags", "+faststart", str(output)
+        ], check=True, capture_output=True, text=True)
+        print("[info] No music file found; added Malayalam narration only.")
+    else:
+        silent.replace(output)
+        print("[warning] No music or narration found; rendered without audio.")
+
+    silent.unlink(missing_ok=True)
+    narration.unlink(missing_ok=True)
     print(f"[ok] Rendered {output} (30s, 1080x1920, 30fps)")
     return True
 
