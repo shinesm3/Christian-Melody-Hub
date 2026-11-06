@@ -80,11 +80,21 @@ def generate_with_groq(prompt: str) -> dict | None:
 
 def create_package(index: int, scene: tuple[str, str]) -> dict:
     mal_title, visual = scene
+    trend_hint = ""
+    trend_file = ROOT / "trend_discovery.json"
+    if trend_file.exists():
+        try:
+            trends = json.loads(trend_file.read_text(encoding="utf-8")).get("items", [])[:12]
+            titles = [item.get("title", "") for item in trends if item.get("title")]
+            trend_hint = "Topic inspiration only; do not copy footage, titles, scenes or real people: " + json.dumps(titles, ensure_ascii=False)
+        except Exception:
+            trend_hint = ""
     prompt = f"""
 Create one short-form Malayalam cinema-style social video package.
 Use only original content and a clearly fictional adult woman (age 25+).
 Never name, depict, imitate, or claim endorsement by any real actress or celebrity.
 Visual concept: {visual}
+Trend inspiration: {trend_hint}
 Return JSON fields:
 title_ml, title_en, narration_ml (2-4 short Malayalam sentences),
 caption_ml (brief Malayalam caption), hashtags (array of 5-8 relevant tags),
