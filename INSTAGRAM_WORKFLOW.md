@@ -14,7 +14,7 @@ This is a separate, manual-approval-first Instagram preparation pipeline. The se
 - Put one or more video clips or images in the matching folder. Supported formats: MP4, MOV, M4V, WEBM, JPG, PNG and WEBP.
 - Use only footage/images you own or are licensed to use. The renderer crops to a vertical frame, arranges supplied assets into a 30-second sequence, and adds optional Malayalam narration using Edge TTS.
 - If a source folder is empty, the workflow creates the creative brief but skips that MP4. It does not generate or download footage.
-- Completed review MP4s and JSON briefs are stored in a private GitHub Actions artifact for 7 days.
+- Completed review MP4s and JSON briefs are stored in a private GitHub Actions artifact for 7 days.\n- Each run also saves dated `.txt` and `.json` script files under `daily_scripts/YYYY-MM-DD/` and commits them to the repository automatically.
 
 ## Optional YouTube trend discovery
 
@@ -26,7 +26,7 @@ This is a separate, manual-approval-first Instagram preparation pipeline. The se
 
 ## Run and approve
 
-1. Open **Actions → Popcorn Mollywood - Instagram Review Queue → Run workflow**.
+1. Open **Actions → Popcorn Mollywood - Instagram Review Queue → Run workflow**.\n2. Generated scripts are committed under `daily_scripts/YYYY-MM-DD/`; open that folder in the repository to read them.
 2. Choose a batch size between 1 and 4.
 3. Add licensed source media to the matching `instagram_assets/reel_NN/` folders and commit it before running.
 4. Download the private artifact `popcorn-instagram-review-<run number>`.
