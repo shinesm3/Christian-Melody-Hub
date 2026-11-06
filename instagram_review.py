@@ -149,7 +149,32 @@ def prepare() -> None:
         "review_instructions": "Each Reel target is 30 seconds, 9:16, 1080x1920. Add only media you own or are licensed to use under instagram_assets/reel_NN/. The workflow renders a private review MP4 when source media is present. Approve each Reel manually; nothing is published automatically.",
     }
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Prepared {batch} original review packages. No Instagram publishing was attempted.")
+
+    # Keep a dated, human-readable copy in the repository for daily review.
+    daily_dir = ROOT / "daily_scripts" / datetime.now().strftime("%Y-%m-%d")
+    daily_dir.mkdir(parents=True, exist_ok=True)
+    for i, package in enumerate(packages, 1):
+        stem = f"reel_{i:02d}"
+        (daily_dir / f"{stem}.json").write_text(
+            json.dumps(package, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        hashtags = package.get("hashtags", [])
+        if isinstance(hashtags, list):
+            hashtags_text = " ".join(str(tag) for tag in hashtags)
+        else:
+            hashtags_text = str(hashtags)
+        script_text = (
+            f"TITLE (Malayalam): {package.get('title_ml', '')}\\n"
+            f"TITLE (English): {package.get('title_en', '')}\\n\\n"
+            f"NARRATION:\\n{package.get('narration_ml', '')}\\n\\n"
+            f"CAPTION:\\n{package.get('caption_ml', '')}\\n\\n"
+            f"HASHTAGS:\\n{hashtags_text}\\n\\n"
+            f"VISUAL PROMPT:\\n{package.get('visual_prompt', '')}\\n\\n"
+            f"AUDIO DIRECTION:\\n{package.get('audio_direction', '')}\\n\\n"
+            "STATUS: PENDING_REVIEW - not approved for publishing."
+        )
+        (daily_dir / f"{stem}.txt").write_text(script_text, encoding="utf-8")
+    print(f"Prepared {batch} original review packages and saved dated scripts to {daily_dir.relative_to(ROOT)}. No Instagram publishing was attempted.")
 
 def validate_video(path: Path) -> None:
     if not path.exists():
