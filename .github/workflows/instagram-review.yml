@@ -53,6 +53,9 @@ jobs:
           REVIEW_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
         run: python instagram_review.py prepare
 
+      - name: Render 30-second vertical Reels from supplied media (if available)
+        run: python render_instagram_reels.py
+
       - name: Upload private review package
         uses: actions/upload-artifact@v4
         with:
