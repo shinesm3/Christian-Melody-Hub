@@ -16,7 +16,7 @@ This is a separate, manual-review-first Instagram preparation pipeline. It does 
 - If a source folder is empty, the workflow creates the creative brief but skips that MP4. It does not invent or download footage.
 - Completed review MP4s and JSON briefs are stored in a private GitHub Actions artifact for 7 days.
 
-## Run and review
+## YouTube trend discovery\n\n- The daily workflow searches recent, popular public YouTube video metadata for Malayalam fashion, glamour, dance and entertainment topics in India (last 21 days).\n- Add a YouTube Data API key as the repository Actions secret `YOUTUBE_API_KEY`. Create it in Google Cloud Console with YouTube Data API v3 enabled. Never paste the key into chat or commit it.\n- The private artifact includes `trend_discovery.json` with titles, channel names, dates and links. It is a research list for creating original concepts, not a video downloader.\n- The workflow does not fetch video/audio files from YouTube. Public availability or a Creative Commons label does not by itself grant permission for every reuse, and automated downloading/reposting can violate creator rights or platform terms. Use your own/commissioned footage or obtain explicit permission and a suitable licence before adding source media.\n\n## Run and review
 
 1. Open **Actions → Popcorn Mollywood - Instagram Review Queue → Run workflow**.
 2. Choose a batch size between 1 and 4.
