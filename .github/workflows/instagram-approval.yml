@@ -1,0 +1,90 @@
+name: Popcorn Mollywood - Reel Approval
+
+on:
+  workflow_dispatch:
+    inputs:
+      reel_date:
+        description: "Date folder containing the Reel (YYYY-MM-DD)"
+        required: true
+        type: string
+      reel_number:
+        description: "Reel number"
+        required: true
+        type: choice
+        options:
+          - "01"
+          - "02"
+          - "03"
+          - "04"
+      decision:
+        description: "Approve or reject this Reel"
+        required: true
+        type: choice
+        options:
+          - "APPROVED"
+          - "REJECTED"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: popcorn-reel-approval
+  cancel-in-progress: false
+
+jobs:
+  record-decision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate selection and record decision
+        env:
+          REEL_DATE: ${{ inputs.reel_date }}
+          REEL_NUMBER: ${{ inputs.reel_number }}
+          DECISION: ${{ inputs.decision }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from datetime import date, datetime, timezone
+          from pathlib import Path
+
+          reel_date = os.environ["REEL_DATE"]
+          reel_number = os.environ["REEL_NUMBER"]
+          decision = os.environ["DECISION"]
+
+          if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", reel_date):
+              raise SystemExit("Date must use YYYY-MM-DD.")
+          date.fromisoformat(reel_date)
+          if reel_number not in {"01", "02", "03", "04"}:
+              raise SystemExit("Invalid Reel number.")
+          if decision not in {"APPROVED", "REJECTED"}:
+              raise SystemExit("Invalid decision.")
+
+          script = Path("daily_scripts") / reel_date / f"reel_{reel_number}.json"
+          if not script.is_file():
+              raise SystemExit(f"Could not find {script}. Check the date and Reel number.")
+
+          approval_dir = Path("approvals") / reel_date
+          approval_dir.mkdir(parents=True, exist_ok=True)
+          record = {
+              "reel_date": reel_date,
+              "reel_number": reel_number,
+              "decision": decision,
+              "recorded_at": datetime.now(timezone.utc).isoformat(),
+              "note": "This records the user's review decision only. It does not publish to Instagram."
+          }
+          target = approval_dir / f"reel_{reel_number}.json"
+          target.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(f"Recorded {decision} for Reel {reel_number} dated {reel_date}. No Instagram upload was attempted.")
+          PY
+
+      - name: Commit approval decision
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add approvals/
+          git commit -m "Record Instagram Reel review decision"
+          git push
