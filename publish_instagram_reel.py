@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parent
-GRAPH_BASE = os.getenv("INSTAGRAM_GRAPH_BASE", "https://graph.instagram.com").rstrip("/")
+GRAPH_BASE = os.getenv("INSTAGRAM_GRAPH_BASE", "https://graph.facebook.com").rstrip("/")
 GRAPH_VERSION = os.getenv("INSTAGRAM_GRAPH_VERSION", "v25.0")
 TIMEOUT = 30
 
