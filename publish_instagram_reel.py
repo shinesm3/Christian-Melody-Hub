@@ -171,7 +171,7 @@ def main() -> None:
     else:
         print("Scheduled automatic publishing enabled.")
 
-    published_path = ROOT / "published" / reel_date / f"reel_{reel_number}.json"
+    published_path = ROOT / "published" / reel_date / f"run_{source_run_number}" / f"reel_{reel_number}.json"
     if published_path.exists():
         previous = json.loads(published_path.read_text(encoding="utf-8"))
         raise SystemExit(f"Safety stop: this Reel was already published (media ID {previous.get('instagram_media_id', 'recorded')}).")
@@ -202,6 +202,7 @@ def main() -> None:
     record = {
         "reel_date": reel_date,
         "reel_number": reel_number,
+        "source_run_number": source_run_number,
         "decision": "APPROVED",
         "instagram_username": "unseenmallu2026",
         "instagram_media_id": media_id,
