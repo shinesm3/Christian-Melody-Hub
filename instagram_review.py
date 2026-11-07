@@ -20,14 +20,13 @@ MANIFEST = QUEUE / "manifest.json"
 MAX_BATCH = 4
 
 SCENES = [
-    ("കേരള ഗ്ലാമർ ഫാഷൻ", "A clearly fictional adult South Indian woman, age 25+, in an elegant contemporary Kerala-inspired fashion look; confident runway walk, cinematic studio lighting, tasteful glamour editorial."),
-    ("മൺസൂൺ ഗ്ലാം ലുക്ക്", "A clearly fictional adult South Indian woman, age 25+, in a stylish monsoon fashion outfit under soft rain; tasteful fashion-film mood, graceful movement, cinematic close-up."),
-    ("ബീച്ച്‌വെയർ ഫാഷൻ എഡിറ്റ്", "A clearly fictional adult South Indian woman, age 25+, wearing tasteful fashionable resort/beachwear at a Kerala coastline; confident walk, golden-hour light, non-explicit fashion editorial."),
-    ("സാരി ഗ്ലാമർ ട്രാൻസ്ഫർമേഷൻ", "A clearly fictional adult South Indian woman, age 25+, showcasing an elegant modern saree look; graceful turn, flowing fabric, premium fashion-commercial lighting."),
-    ("സിനിമാറ്റിക് ഡാൻസ് ലുക്ക്", "A clearly fictional adult South Indian woman, age 25+, performing a short stylish dance in fashionable contemporary attire; energetic but tasteful choreography, full-body camera framing."),
-    ("നൈറ്റ് ഔട്ട് ഗ്ലാം", "A clearly fictional adult South Indian woman, age 25+, in a sophisticated evening outfit at a city rooftop; confident pose, tasteful glamorous styling, cinematic bokeh."),
+    ("കേരള സാരി ഗ്ലാം", "A clearly fictional adult Malayali woman, age 25+, in a premium Kerala kasavu saree with modern styling; glamorous fashion editorial portrait, warm cinematic light."),
+    ("ചെന്നൈ സിറ്റി ഗ്ലാം", "A clearly fictional adult Tamil-inspired South Indian woman, age 25+, in a chic designer evening outfit on a Chennai rooftop; confident pose, cinematic city bokeh."),
+    ("തമിഴ് സിൽക്ക് സാരി", "A clearly fictional adult Tamil-inspired South Indian woman, age 25+, wearing an elegant silk saree and statement jewellery; luxury magazine fashion portrait."),
+    ("മലയാളി മോഡേൺ ലുക്ക്", "A clearly fictional adult Malayali woman, age 25+, in a sophisticated contemporary designer outfit; premium studio fashion campaign, rich colour grading."),
+    ("സൗത്ത് ഇന്ത്യൻ ഡാൻസ് ഗ്ലാം", "A clearly fictional adult South Indian woman, age 25+, in a tasteful modern dance costume; dynamic graceful pose, cinematic stage lighting."),
+    ("സൗത്ത് ഇന്ത്യൻ നൈറ്റ് ഔട്ട്", "A clearly fictional adult South Indian woman, age 25+, in a glamorous evening look at a luxury hotel rooftop; elegant pose, cinematic bokeh."),
 ]
-
 def require_model_key() -> bool:
     return bool(os.getenv("GEMINI_API_KEY") or os.getenv("GROQ_API_KEY"))
 
