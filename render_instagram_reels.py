@@ -7,7 +7,11 @@ not generate narration, use celebrity likenesses, or publish to Instagram.
 """
 from __future__ import annotations
 import json
+import math
+import random
+import struct
 import subprocess
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -24,6 +28,51 @@ def probe_duration(path: Path) -> float:
     ], text=True).strip()
     return float(out)
 
+def create_original_instrumental(path: Path, seed: int) -> None:
+    """Create a fresh, royalty-free synthetic instrumental bed (no samples or vocals)."""
+    sample_rate = 22050
+    seconds = DURATION
+    rng = random.Random(seed)
+    # A new key/motif per Reel; all notes are synthesized from sine waves.
+    roots = [110.00, 123.47, 146.83, 130.81, 98.00, 138.59]
+    root = roots[(seed - 1) % len(roots)]
+    scale = [1.0, 1.12246, 1.25992, 1.33484, 1.49831, 1.68179]
+    melody = [rng.choice(scale) * rng.choice([2, 4]) for _ in range(16)]
+    beat = 60.0 / rng.choice([92, 96, 100, 104])
+    total = sample_rate * seconds
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        chunk = bytearray()
+        for i in range(total):
+            t = i / sample_rate
+            step = int(t / (beat * 2)) % len(melody)
+            note = root * melody[step]
+            fade = min(1.0, t / 1.2, (seconds - t) / 1.8)
+            pad = (math.sin(2 * math.pi * root * t) * 0.10
+                   + math.sin(2 * math.pi * root * 1.5 * t) * 0.045
+                   + math.sin(2 * math.pi * root * 2 * t) * 0.025)
+            pulse_phase = (t % beat) / beat
+            kick = math.sin(2 * math.pi * (48 - 22 * pulse_phase) * (t % beat)) * math.exp(-8 * pulse_phase) if pulse_phase < 0.45 else 0.0
+            melody_phase = (t % (beat * 2)) / (beat * 2)
+            env = min(1.0, melody_phase * 9, (1.0 - melody_phase) * 5)
+            lead = math.sin(2 * math.pi * note * t) * 0.11 * env
+            shimmer = math.sin(2 * math.pi * note * 2.01 * t) * 0.025 * env
+            sample = max(-0.92, min(0.92, (pad + lead + shimmer + kick * 0.10) * fade))
+            left = int(sample * 32767)
+            # Gentle stereo width without changing the musical content.
+            right_sample = max(-0.92, min(0.92, (pad + lead * 0.96 + shimmer * 0.8 + kick * 0.10) * fade))
+            right = int(right_sample * 32767)
+            chunk.extend(struct.pack("<hh", left, right))
+            if len(chunk) >= 65536:
+                wav.writeframesraw(chunk)
+                chunk.clear()
+        if chunk:
+            wav.writeframesraw(chunk)
+
+
 def render_one(index: int, brief: dict) -> bool:
     folder = ASSETS / f"reel_{index:02d}"
     files = sorted(p for p in folder.glob("*") if p.is_file() and p.suffix.lower() in SUPPORTED)
@@ -35,7 +84,12 @@ def render_one(index: int, brief: dict) -> bool:
     music_dir = ASSETS / "music"
     music_exts = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
     music_files = sorted(p for p in music_dir.glob("*") if p.is_file() and p.suffix.lower() in music_exts) if music_dir.exists() else []
-    music = music_files[(index - 1) % len(music_files)] if music_files else None
+    if music_files:
+        music = music_files[(index - 1) % len(music_files)]
+    else:
+        music = QUEUE / f"original_instrumental_{index:02d}.wav"
+        create_original_instrumental(music, index)
+        print(f"[ok] Generated original instrumental soundtrack: {music.name}")
 
     output = QUEUE / f"reel_{index:02d}.mp4"
     silent = QUEUE / f"reel_{index:02d}_silent.mp4"
@@ -74,7 +128,7 @@ def render_one(index: int, brief: dict) -> bool:
         print(f"[ok] Added original/licensed soundtrack: {music.name}")
     else:
         silent.replace(output)
-        print("[info] No soundtrack supplied; rendering a silent Reel as requested.")
+        raise RuntimeError("Original instrumental soundtrack was not available; refusing to render a silent Reel.")
 
     silent.unlink(missing_ok=True)
     print(f"[ok] Rendered {output} (30s, 1080x1920, 30fps)")
