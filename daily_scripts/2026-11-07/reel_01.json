@@ -1,20 +1,20 @@
 {
-  "title_ml": "കേരള ഗ്ലാമർ: പുതിയ പരിവേഷം",
-  "title_en": "Kerala Glamour: A New Definition",
-  "narration_ml": "നിങ്ങളുടെ വ്യക്തിത്വം, അതാണ് നിങ്ങളുടെ ഏറ്റവും വലിയ ഫാഷൻ. പാരമ്പര്യവും ആധുനികതയും ചേർന്നൊരു പുത്തൻ ശൈലി. സ്വന്തം വഴികൾ തീർക്കുന്ന, ആത്മവിശ്വാസമുള്ള ഓരോ സ്ത്രീക്കും.",
-  "caption_ml": "കേരളത്തിൻ്റെ സൗന്ദര്യബോധം, ആത്മവിശ്വാസത്തോടെ അവതരിപ്പിക്കുമ്പോൾ. നിങ്ങളുടെ ശൈലി കണ്ടെത്തൂ!",
+  "title_ml": "കേരള ഗ്ലാമർ ഫാഷൻ",
+  "title_en": "Kerala Glamour Fashion: A Modern Expression",
+  "narration_ml": "സ്വന്തം ശൈലി, സ്വന്തം വഴി. കേരളത്തിന്റെ സൗന്ദര്യം, ആധുനികതയുടെ മിഴിവ്. ഓരോ ചുവടിലും ആത്മവിശ്വാസത്തിന്റെ നിറവ്.",
+  "caption_ml": "ഫാഷൻ വെറുമൊരു വേഷമല്ല, അതൊരു പ്രസ്താവനയാണ്. നിങ്ങളുടെ വ്യക്തിത്വം ഫാഷനിൽ എങ്ങനെ പ്രതിഫലിക്കുന്നു? ഇഷ്ടപ്പെട്ട ഫാഷൻ തിരഞ്ഞെടുപ്പുകൾ കമന്റ് ചെയ്യൂ!",
   "hashtags": [
     "#KeralaFashion",
     "#MalayaliGlamour",
-    "#EmpoweredWomen",
-    "#ContemporaryKerala",
-    "#FashionForward",
-    "#OwnYourStyle",
-    "#KeralaVibes",
-    "#ആത്മവിശ്വാസം"
+    "#ModernTradition",
+    "#FashionStatement",
+    "#EleganceRedefined",
+    "#StyleGoals",
+    "#IndianFashion",
+    "#SelfExpression"
   ],
-  "visual_prompt": "A 9:16 vertical video (1080x1920) featuring a clearly fictional adult Malayali woman, age 28-32, exuding confidence and grace. She is styled in an elegant contemporary Kerala-inspired fashion ensemble: an off-white handloom silk fusion gown or a creatively draped modern kasavu saree with subtle gold accents, featuring clean lines and a sophisticated silhouette. Her hair is styled in a sleek, modern bun or soft, flowing waves, adorned minimally. Tasteful, minimalist gold jewelry (e.g., a delicate choker and matching earrings) and elegant, natural-tone makeup enhance her features without overpowering. The setting is a high-fashion studio runway with a polished, reflective dark grey floor and a subtly textured, diffused light panel backdrop. Cinematic studio lighting: dramatic yet flattering, with soft key lights highlighting her face and body, and subtle rim lighting creating a glow around her. The camera follows her with smooth, professional tracking shots as she performs a confident, graceful runway walk. Shots include: 1. A mid-shot, slightly low angle, as she approaches, revealing her elegant full look and confident stride. 2. A close-up on her radiant face, capturing her subtle, empowering smile and direct gaze. 3. A dynamic mid-shot focusing on the flow and detail of her contemporary attire as she turns slightly. 4. A powerful full-body shot at the end of her walk, where she pauses, poses elegantly, and meets the camera's eye with unwavering self-assurance. The overall aesthetic is sophisticated, blending traditional Kerala essence with modern high-fashion glamour, emphasizing empowerment and individual style. No celebrity likenesses, nudity, or overtly sexualized framing.",
-  "audio_direction": "An original, instrumental, upbeat yet elegant modern electronic track. The music should convey confidence and sophistication, possibly incorporating subtle, rhythmic elements inspired by traditional Kerala percussion but produced with contemporary synths and beats. No lyrics or spoken words, except for the provided narration. Include subtle ambient sound effects like elegant footsteps on a runway and the soft rustle of luxurious fabric to enhance the visual.",
+  "visual_prompt": "A 9:16 (1080x1920) high-definition video of a clearly fictional adult Malayali woman, age 28-32, with a confident, radiant demeanor. She embodies elegant contemporary Kerala-inspired fashion: wearing a bespoke, structured ensemble in a deep emerald green, featuring architectural draping that subtly references traditional Kerala textile forms (like Kasavu borders reimagined in metallic threads) but with a sharp, modern silhouette—perhaps a high-waisted, wide-leg culotte paired with an asymmetric, off-shoulder top. Her attire is adorned with minimalist yet impactful gold-toned contemporary jewelry (e.g., sleek ear cuffs and a single statement cuff bracelet). Her hair is styled in a sophisticated, sleek low ponytail or bun, with professional, artistic makeup emphasizing her expressive eyes and defined lips. The setting is a cinematic studio with dramatic, high-contrast lighting: a combination of softbox key lights creating a glamorous glow, strong backlighting for a halo effect, and subtle side lighting to sculpt her form. The background is a seamless, deep charcoal grey gradient, clean and minimalist. The woman performs a confident, powerful runway walk; her stride is purposeful, her gaze direct and commanding, occasionally breaking to a subtle, knowing smile. The video features dynamic camera movements, including slow-motion segments highlighting fabric movement, tracking shots following her elegant pace, low-angle shots emphasizing her stature, and elegant close-ups capturing her confident expression and the intricate details of her fashion. The overall mood is sophisticated, empowering, and high-fashion editorial.",
+  "audio_direction": "An original, uplifting, contemporary electronic track with subtle, modern Indian percussion elements (like a fused tabla beat or mridangam-inspired rhythm). The music should have a driving, confident tempo that builds slightly in intensity, mirroring the woman's walk. No lyrics or celebrity voices. The sound design should be clean, clear, and professionally mixed, ending with a distinct, resonant close.",
   "character_disclosure": "Fictional adult character. Not a real actress and not an endorsement.",
   "status": "PENDING_REVIEW",
   "video_file": "reel_01.mp4"
