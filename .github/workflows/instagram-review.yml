@@ -97,6 +97,7 @@ jobs:
         run: python publish_instagram_reel.py
 
       - name: Save publication record after successful Instagram publish
+        continue-on-error: true
         if: ${{ success() && (github.event_name == 'schedule' || inputs.publish == true) }}
         run: |
           git config user.name "github-actions[bot]"
