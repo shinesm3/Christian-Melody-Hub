@@ -76,7 +76,7 @@ def main() -> None:
 
         brief["media_type"] = "AI_GENERATED_FICTIONAL_CHARACTER"
         brief["image_file"] = image_path.relative_to(ROOT).as_posix()
-        brief["character_disclosure"] = "AI-generated fictional character; not a real person or endorsement."
+        brief["character_disclosure"] = "AI-generated fictional character."
         (QUEUE / f"reel_{index:02d}.json").write_text(
             json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8"
         )
