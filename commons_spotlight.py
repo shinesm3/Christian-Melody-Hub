@@ -134,6 +134,7 @@ def main():
         "disclosure": "Unofficial fan page.",
     }
     (QUEUE / "spotlight.json").write_text(json.dumps(spotlight, ensure_ascii=False, indent=2), encoding="utf-8")
+    (QUEUE / "reel_01.json").write_text(json.dumps(spotlight, ensure_ascii=False, indent=2), encoding="utf-8")
     manifest = {"items": [spotlight], "media_source": "Wikimedia Commons licensed photographs",
                 "review_status": "PENDING_REVIEW", "publication_enabled": True}
     (QUEUE / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
