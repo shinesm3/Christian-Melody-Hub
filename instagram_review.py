@@ -122,7 +122,7 @@ Suggested seed title: {mal_title}
     data.setdefault("hashtags", ["#MalayalamReels", "#AIShortFilm", "#OriginalContent"])
     data.setdefault("visual_prompt", visual)
     data["audio_direction"] = "Original instrumental background music only. No narration or voice-over."
-    data["character_disclosure"] = "Fictional adult character. Not a real actress and not an endorsement."
+    data["character_disclosure"] = "AI-generated fictional character."
     data["status"] = "PENDING_REVIEW"
     data["video_file"] = f"reel_{index:02d}.mp4"
     return data
