@@ -20,12 +20,12 @@ MANIFEST = QUEUE / "manifest.json"
 MAX_BATCH = 4
 
 SCENES = [
-    ("കേരള ഗ്ലാമർ ഫാഷൻ", "A clearly fictional adult Malayali woman, age 25+, in an elegant contemporary Kerala-inspired fashion look; confident runway walk, cinematic studio lighting, tasteful glamour editorial."),
-    ("മൺസൂൺ ഗ്ലാം ലുക്ക്", "A clearly fictional adult Malayali woman, age 25+, in a stylish monsoon fashion outfit under soft rain; tasteful fashion-film mood, graceful movement, cinematic close-up."),
-    ("ബീച്ച്‌വെയർ ഫാഷൻ എഡിറ്റ്", "A clearly fictional adult Malayali woman, age 25+, wearing tasteful fashionable resort/beachwear at a Kerala coastline; confident walk, golden-hour light, non-explicit fashion editorial."),
-    ("സാരി ഗ്ലാമർ ട്രാൻസ്ഫർമേഷൻ", "A clearly fictional adult Malayali woman, age 25+, showcasing an elegant modern saree look; graceful turn, flowing fabric, premium fashion-commercial lighting."),
-    ("സിനിമാറ്റിക് ഡാൻസ് ലുക്ക്", "A clearly fictional adult Malayali woman, age 25+, performing a short stylish dance in fashionable contemporary attire; energetic but tasteful choreography, full-body camera framing."),
-    ("നൈറ്റ് ഔട്ട് ഗ്ലാം", "A clearly fictional adult Malayali woman, age 25+, in a sophisticated evening outfit at a city rooftop; confident pose, tasteful glamorous styling, cinematic bokeh."),
+    ("കേരള ഗ്ലാമർ ഫാഷൻ", "A clearly fictional adult South Indian woman, age 25+, in an elegant contemporary Kerala-inspired fashion look; confident runway walk, cinematic studio lighting, tasteful glamour editorial."),
+    ("മൺസൂൺ ഗ്ലാം ലുക്ക്", "A clearly fictional adult South Indian woman, age 25+, in a stylish monsoon fashion outfit under soft rain; tasteful fashion-film mood, graceful movement, cinematic close-up."),
+    ("ബീച്ച്‌വെയർ ഫാഷൻ എഡിറ്റ്", "A clearly fictional adult South Indian woman, age 25+, wearing tasteful fashionable resort/beachwear at a Kerala coastline; confident walk, golden-hour light, non-explicit fashion editorial."),
+    ("സാരി ഗ്ലാമർ ട്രാൻസ്ഫർമേഷൻ", "A clearly fictional adult South Indian woman, age 25+, showcasing an elegant modern saree look; graceful turn, flowing fabric, premium fashion-commercial lighting."),
+    ("സിനിമാറ്റിക് ഡാൻസ് ലുക്ക്", "A clearly fictional adult South Indian woman, age 25+, performing a short stylish dance in fashionable contemporary attire; energetic but tasteful choreography, full-body camera framing."),
+    ("നൈറ്റ് ഔട്ട് ഗ്ലാം", "A clearly fictional adult South Indian woman, age 25+, in a sophisticated evening outfit at a city rooftop; confident pose, tasteful glamorous styling, cinematic bokeh."),
 ]
 
 def require_model_key() -> bool:
@@ -90,15 +90,15 @@ def create_package(index: int, scene: tuple[str, str]) -> dict:
         except Exception:
             trend_hint = ""
     prompt = f"""
-Create one short-form Malayalam cinema-style social video package.
-Use only original content and a clearly fictional adult woman (age 25+).
+Create one short-form Malayalam and Tamil South Indian glamour-fashion Reel package.
+Use only original content and a clearly fictional adult South Indian woman (age 25+).
 Never name, depict, imitate, or claim endorsement by any real actress or celebrity.
 Visual concept: {visual}
 Trend inspiration: {trend_hint}
 Return JSON fields:
-title_ml, title_en, narration_ml (2-4 short Malayalam sentences),
+title_ml, title_en, narration_ml (empty string; no narration or voice-over),
 caption_ml (brief Malayalam caption), hashtags (array of 5-8 relevant tags),
-visual_prompt (a detailed original video-generation prompt for 9:16, 1080x1920),
+visual_prompt (a detailed prompt for one original 9:16 photorealistic fashion-editorial image),
 audio_direction (original/licensed sound only; no film songs or celebrity voices).
 No unverified real-world claims. No copied movie scenes, celebrity likenesses,
 nudity, or sexualized framing. Make it suitable for a general adult audience.
@@ -110,7 +110,7 @@ Suggested seed title: {mal_title}
         data = {
             "title_ml": mal_title,
             "title_en": "An Original Malayalam Cinematic Moment",
-            "narration_ml": "ചില നിമിഷങ്ങൾ നമ്മുടെ ജീവിതത്തിൽ പുതിയൊരു അധ്യായം തുറക്കുന്നു. ധൈര്യത്തോടെ മുന്നോട്ട് പോകൂ.",
+            "narration_ml": "",
             "caption_ml": "മലയാളി ഗ്ലാമർ ഫാഷൻ എഡിറ്റ് ✨ സാങ്കൽപ്പിക AI കഥാപാത്രം.",
             "hashtags": ["#MalayaliGlamour", "#MalayalamReels", "#KeralaFashion", "#AIFashion", "#OriginalContent"],
             "visual_prompt": visual + " Vertical 9:16, 1080x1920, 6-10 seconds, realistic cinematic lighting, natural movement, fictional adult character, no text or logos.",
@@ -118,11 +118,11 @@ Suggested seed title: {mal_title}
         }
     data.setdefault("title_ml", mal_title)
     data.setdefault("title_en", "Original Malayalam Cinematic Short")
-    data.setdefault("narration_ml", "")
+    data["narration_ml"] = ""
     data.setdefault("caption_ml", "സാങ്കൽപ്പിക കഥാപാത്രങ്ങളും യഥാർത്ഥമല്ലാത്ത രംഗങ്ങളും ഉൾക്കൊള്ളുന്ന AI സൃഷ്ടി.")
     data.setdefault("hashtags", ["#MalayalamReels", "#AIShortFilm", "#OriginalContent"])
     data.setdefault("visual_prompt", visual)
-    data.setdefault("audio_direction", "Original/licensed audio only.")
+    data["audio_direction"] = "Original instrumental background music only. No narration or voice-over."
     data["character_disclosure"] = "Fictional adult character. Not a real actress and not an endorsement."
     data["status"] = "PENDING_REVIEW"
     data["video_file"] = f"reel_{index:02d}.mp4"
@@ -144,7 +144,7 @@ def prepare() -> None:
     manifest = {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "status": "PENDING_REVIEW",
-        "publication_enabled": False,
+        "publication_enabled": True,
         "items": packages,
         "review_instructions": "Each Reel target is 30 seconds, 9:16, 1080x1920. Add only media you own or are licensed to use under instagram_assets/reel_NN/. The workflow renders a private review MP4 when source media is present. Approve each Reel manually; nothing is published automatically.",
     }
