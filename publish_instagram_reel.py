@@ -44,18 +44,19 @@ def validate_mp4(path: Path) -> None:
     streams = info.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    if not video or not audio:
-        raise SystemExit("Reel must contain both video and audio.")
+    if not video:
+        raise SystemExit("Reel must contain a video stream.")
     if video.get("codec_name") != "h264":
         raise SystemExit("Reel video must use H.264 encoding.")
     if int(video.get("width", 0)) != 1080 or int(video.get("height", 0)) != 1920:
         raise SystemExit("Reel must be 1080x1920 (9:16).")
-    if audio.get("codec_name") != "aac":
-        raise SystemExit("Reel audio must use AAC encoding.")
+    if audio and audio.get("codec_name") != "aac":
+        raise SystemExit("If audio is present, it must use AAC encoding.")
     duration = float(info.get("format", {}).get("duration", 0))
     if not 3 <= duration <= 90:
         raise SystemExit(f"Reel duration {duration:.1f}s is outside the allowed 3-90 second range.")
-    print(f"Validated {path.name}: 1080x1920 H.264/AAC, {duration:.1f}s.")
+    audio_label = "H.264/AAC" if audio else "H.264 silent"
+    print(f"Validated {path.name}: 1080x1920 {audio_label}, {duration:.1f}s.")
 
 
 def upload_cloudinary(path: Path) -> str:
