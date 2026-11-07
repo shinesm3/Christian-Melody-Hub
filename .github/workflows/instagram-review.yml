@@ -61,7 +61,7 @@ jobs:
           REVIEW_BATCH_SIZE: "1"
         run: python instagram_review.py prepare
 
-      - name: Generate one separate original fictional AI portrait
+      - name: Generate one separate Malayalam actress AI fan-art portrait
         env:
           POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
           POLLINATIONS_IMAGE_MODEL: flux
