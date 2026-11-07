@@ -223,7 +223,9 @@ def main() -> None:
         "published_at": datetime.now(timezone.utc).isoformat(),
         "media_host": "Cloudinary",
         "source_video": video_path.name,
-        "actress": spotlight["actress"],\n        "photo_hashes": [photo["sha256"] for photo in photos],\n        "photo_credits": [{k: photo[k] for k in ("file_page_url", "author", "license", "license_url")} for photo in photos],
+        "actress": spotlight["actress"],
+        "photo_hashes": [photo["sha256"] for photo in photos],
+        "photo_credits": [{k: photo[k] for k in ("file_page_url", "author", "license", "license_url")} for photo in photos],
     }
     published_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     history_path = ROOT / "published.json"
