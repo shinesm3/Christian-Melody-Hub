@@ -70,15 +70,28 @@ jobs:
       - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
 
-      - name: Save publication history and generated script
+      - name: Save publication record after successful Instagram publish
+        if: ${{ success() && (github.event_name == 'schedule' || inputs.publish == true) }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p published
-          touch published/.gitkeep
-          git add -A -- daily_scripts published
-          git commit -m "Prepare hourly Popcorn Mollywood AI Reel" || echo "No script changes to commit."
-          git push
+          git add -A -- published/
+          if git diff --cached --quiet; then
+            echo "No new publication record to save."
+            exit 0
+          fi
+          git commit -m "Record successful Popcorn Mollywood Instagram publication"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin main; then
+              echo "Publication record saved."
+              exit 0
+            fi
+            git rebase --abort || true
+            echo "Push attempt $i failed; retrying."
+            sleep $((i * 5))
+          done
+          echo "Unable to push publication record after 3 attempts."
+          exit 1
 
       - name: Upload generated Reel as a private workflow artifact
         uses: actions/upload-artifact@v4
