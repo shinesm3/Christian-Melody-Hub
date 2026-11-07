@@ -6,7 +6,6 @@ Optional narration is generated from each JSON brief with Edge TTS. The script
 does not fetch media, use celebrity likenesses, or publish to Instagram.
 """
 from __future__ import annotations
-import asyncio
 import json
 import subprocess
 from pathlib import Path
@@ -24,18 +23,6 @@ def probe_duration(path: Path) -> float:
         "-of", "default=noprint_wrappers=1:nokey=1", str(path)
     ], text=True).strip()
     return float(out)
-
-async def make_narration(text: str, output: Path) -> bool:
-    if not text.strip():
-        return False
-    try:
-        import edge_tts
-        communicate = edge_tts.Communicate(text, "ml-IN-SobhanaNeural")
-        await communicate.save(str(output))
-        return output.exists() and output.stat().st_size > 0
-    except Exception as exc:
-        print(f"[warning] Malayalam narration not generated: {exc}")
-        return False
 
 def render_one(index: int, brief: dict) -> bool:
     folder = ASSETS / f"reel_{index:02d}"
@@ -74,18 +61,9 @@ def render_one(index: int, brief: dict) -> bool:
            "-t", str(DURATION), str(silent)]
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
-    has_voice = asyncio.run(make_narration(str(brief.get("narration_ml", "")), narration))
     if music:
         audio_inputs = ["-stream_loop", "-1", "-i", str(music)]
-        if has_voice:
-            audio_inputs += ["-i", str(narration)]
-            audio_filter = (
-                f"[1:a]volume=0.20,atrim=duration={DURATION}[music];"
-                f"[2:a]volume=1.0,apad,atrim=duration={DURATION}[voice];"
-                "[music][voice]amix=inputs=2:duration=first:dropout_transition=2[aout]"
-            )
-        else:
-            audio_filter = f"[1:a]volume=0.22,atrim=duration={DURATION}[aout]"
+        audio_filter = f"[1:a]volume=0.85,atrim=duration={DURATION}[aout]"
         subprocess.run([
             "ffmpeg", "-y", "-i", str(silent), *audio_inputs,
             "-filter_complex", audio_filter,
@@ -94,19 +72,10 @@ def render_one(index: int, brief: dict) -> bool:
             "-movflags", "+faststart", str(output)
         ], check=True, capture_output=True, text=True)
         print(f"[ok] Added original/licensed soundtrack: {music.name}")
-    elif has_voice:
-        subprocess.run([
-            "ffmpeg", "-y", "-i", str(silent), "-i", str(narration),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-            "-b:a", "192k", "-t", str(DURATION), "-movflags", "+faststart", str(output)
-        ], check=True, capture_output=True, text=True)
-        print("[info] No music file found; added Malayalam narration only.")
     else:
-        silent.replace(output)
-        print("[warning] No music or narration found; rendered without audio.")
+        raise SystemExit("No licensed/original music track found in instagram_assets/music/. Refusing to render or publish a silent/narrated Reel.")
 
     silent.unlink(missing_ok=True)
-    narration.unlink(missing_ok=True)
     print(f"[ok] Rendered {output} (30s, 1080x1920, 30fps)")
     return True
 
