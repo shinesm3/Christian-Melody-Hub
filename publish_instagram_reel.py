@@ -156,12 +156,15 @@ def main() -> None:
     if os.getenv("CONFIRM_PUBLISH", "").lower() != "true":
         raise SystemExit("Safety stop: set the workflow's Publish confirmation to true only after approval.")
 
-    approval_path = ROOT / "approvals" / reel_date / f"reel_{reel_number}.json"
+    source_run_number = required("SOURCE_RUN_NUMBER")
+    if not source_run_number.isdigit():
+        raise SystemExit("SOURCE_RUN_NUMBER must be numeric.")
+    approval_path = ROOT / "approvals" / reel_date / f"run_{source_run_number}" / f"reel_{reel_number}.json"
     if not approval_path.is_file():
         raise SystemExit(f"No approval record found: {approval_path}")
     approval = json.loads(approval_path.read_text(encoding="utf-8"))
-    if approval.get("decision") != "APPROVED":
-        raise SystemExit("Safety stop: this Reel does not have an APPROVED decision.")
+    if approval.get("decision") != "APPROVED" or str(approval.get("source_run_number")) != source_run_number:
+        raise SystemExit("Safety stop: this exact review run and Reel do not have a matching APPROVED decision.")
 
     published_path = ROOT / "published" / reel_date / f"reel_{reel_number}.json"
     if published_path.exists():
