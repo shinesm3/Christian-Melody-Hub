@@ -202,7 +202,7 @@ def main() -> None:
     for photo in photos:
         caption_lines.append(f"Photo: {photo['author']}, {photo['license']}, via Wikimedia Commons: {photo['file_page_url']}")
     caption_lines.extend(["", "Facts source: " + str(spotlight.get("wikipedia_url", "")), "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
-    caption = "\\n".join(caption_lines).strip()
+    caption = "\n".join(caption_lines).strip()
     if not caption:
         raise SystemExit("Caption is empty; refusing to publish.")
 
@@ -222,7 +222,8 @@ def main() -> None:
         "instagram_media_id": media_id,
         "published_at": datetime.now(timezone.utc).isoformat(),
         "media_host": "Cloudinary",
-        "source_video": video_path.name,\n        "actress": spotlight["actress"],\n        "photo_hashes": [photo["sha256"] for photo in photos],\n        "photo_credits": [{k: photo[k] for k in ("file_page_url", "author", "license", "license_url")} for photo in photos],
+        "source_video": video_path.name,
+        "actress": spotlight["actress"],\n        "photo_hashes": [photo["sha256"] for photo in photos],\n        "photo_credits": [{k: photo[k] for k in ("file_page_url", "author", "license", "license_url")} for photo in photos],
     }
     published_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     history_path = ROOT / "published.json"
@@ -231,7 +232,7 @@ def main() -> None:
     history.setdefault("publications", [])
     history["used_photo_hashes"] = sorted(set(history["used_photo_hashes"]) | {photo["sha256"] for photo in photos})
     history["publications"].append({"actress": spotlight["actress"], "instagram_media_id": media_id, "published_at": record["published_at"], "photo_hashes": [photo["sha256"] for photo in photos]})
-    history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"SUCCESS: published approved Reel {reel_number} for {reel_date}. Instagram media ID: {media_id}")
 
 
