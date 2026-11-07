@@ -1,4 +1,4 @@
-name: Popcorn Mollywood - Hourly AI Instagram Reels
+name: Popcorn Mollywood - Malayalam Actress Spotlights
 
 on:
   schedule:
@@ -64,9 +64,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: popcorn-mollywood-reel-${{ github.run_number }}
-          path: |
-            review_queue/
-            instagram_assets/reel_01/ai_generated.png
+          path: review_queue/
           if-no-files-found: error
           retention-days: 7
 
