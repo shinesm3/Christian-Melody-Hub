@@ -62,6 +62,7 @@ jobs:
         env:
           REEL_DATE: ${{ inputs.reel_date }}
           REEL_NUMBER: ${{ inputs.reel_number }}
+          SOURCE_RUN_NUMBER: ${{ inputs.source_run_number }}
           CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
           REVIEW_ARTIFACT_DIR: review_artifact
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
