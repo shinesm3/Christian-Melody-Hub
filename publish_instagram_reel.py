@@ -187,14 +187,22 @@ def main() -> None:
     if not brief_path.is_file():
         raise SystemExit("Matching Reel caption JSON was not found in the review artifact.")
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
-    caption = str(brief.get("caption_ml", "")).strip()
-    if str(brief.get("media_type", "")).startswith("AI_GENERATED"):
-        caption = (caption + "\n\n" + str(brief.get("character_disclosure", "AI-generated fan art. Unofficial; not endorsed by or affiliated with the actress."))).strip()
-    hashtags = brief.get("hashtags", [])
-    if isinstance(hashtags, list):
-        caption = (caption + "\n\n" + " ".join(str(tag) for tag in hashtags)).strip()
-    if str(brief.get("media_type", "")).startswith("AI_GENERATED") and "#AIGenerated" not in caption:
-        caption = (caption + " #AIGenerated").strip()
+    spotlight_path = video_path.parent / "spotlight.json"
+    if not spotlight_path.is_file():
+        spotlight_path = ROOT / "review_queue" / "spotlight.json"
+    if not spotlight_path.is_file():
+        raise SystemExit("Spotlight metadata missing; refusing to publish without photo credits.")
+    spotlight = json.loads(spotlight_path.read_text(encoding="utf-8"))
+    photos = spotlight.get("photos", [])
+    if len(photos) < 3 or any(not all(p.get(k) for k in ("sha256", "file_page_url", "author", "license")) for p in photos):
+        raise SystemExit("At least 3 Commons photos with complete author/licence data are required.")
+    caption_lines = [f"{spotlight['actress']} | Mollywood Spotlight", ""]
+    caption_lines.extend(f"• {fact}" for fact in spotlight.get("facts", [])[:3])
+    caption_lines.extend(["", "Photo credits:"])
+    for photo in photos:
+        caption_lines.append(f"Photo: {photo['author']}, {photo['license']}, via Wikimedia Commons: {photo['file_page_url']}")
+    caption_lines.extend(["", "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
+    caption = "\\n".join(caption_lines).strip()
     if not caption:
         raise SystemExit("Caption is empty; refusing to publish.")
 
@@ -212,9 +220,16 @@ def main() -> None:
         "instagram_media_id": media_id,
         "published_at": datetime.now(timezone.utc).isoformat(),
         "media_host": "Cloudinary",
-        "source_video": video_path.name,
+        "source_video": video_path.name,\n        "actress": spotlight["actress"],\n        "photo_hashes": [photo["sha256"] for photo in photos],\n        "photo_credits": [{k: photo[k] for k in ("file_page_url", "author", "license", "license_url")} for photo in photos],
     }
     published_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    history_path = ROOT / "published.json"
+    history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else {"used_photo_hashes": [], "publications": []}
+    history.setdefault("used_photo_hashes", [])
+    history.setdefault("publications", [])
+    history["used_photo_hashes"] = sorted(set(history["used_photo_hashes"]) | {photo["sha256"] for photo in photos})
+    history["publications"].append({"actress": spotlight["actress"], "instagram_media_id": media_id, "published_at": record["published_at"], "photo_hashes": [photo["sha256"] for photo in photos]})
+    history_path.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
     print(f"SUCCESS: published approved Reel {reel_number} for {reel_date}. Instagram media ID: {media_id}")
 
 
