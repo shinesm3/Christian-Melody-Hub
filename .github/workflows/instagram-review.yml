@@ -2,7 +2,7 @@ name: Popcorn Mollywood - Hourly AI Instagram Reels
 
 on:
   schedule:
-    - cron: "0 * * * *" # Every hour
+    - cron: "0 */3 * * *" # Every 3 hours
   workflow_dispatch:
     inputs:
       publish:
@@ -61,7 +61,7 @@ jobs:
           REVIEW_BATCH_SIZE: "1"
         run: python instagram_review.py prepare
 
-      - name: Generate one separate AI actress fan-art portrait
+      - name: Generate one separate original fictional AI portrait
         env:
           POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
           POLLINATIONS_IMAGE_MODEL: flux
