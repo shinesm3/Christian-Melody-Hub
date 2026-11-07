@@ -1,24 +1,17 @@
 {
   "title_ml": "മൺസൂൺ ഗ്ലാം ലുക്ക്",
-  "title_en": "Monsoon Glam Look",
-  "narration_ml": [
-    "മഴ നനയുന്ന വഴികളിൽ, ഒരു പുതിയ എന്നെ കണ്ടെത്തുന്നു.",
-    "ഓരോ തുള്ളിയിലും ഫാഷൻ ഒരു കഥ പറയുന്നു.",
-    "ഈ മൺസൂൺ എൻ്റെ സ്റ്റൈൽ വിരിയുന്ന കാലമാണ്."
-  ],
-  "caption_ml": "മഴക്കാലത്തിൻ്റെ സൗന്ദര്യവും എൻ്റെ സ്റ്റൈലും! 🌧️✨",
+  "title_en": "An Original Malayalam Cinematic Moment",
+  "narration_ml": "ചില നിമിഷങ്ങൾ നമ്മുടെ ജീവിതത്തിൽ പുതിയൊരു അധ്യായം തുറക്കുന്നു. ധൈര്യത്തോടെ മുന്നോട്ട് പോകൂ.",
+  "caption_ml": "മലയാളി ഗ്ലാമർ ഫാഷൻ എഡിറ്റ് ✨ സാങ്കൽപ്പിക AI കഥാപാത്രം.",
   "hashtags": [
-    "#മൺസൂൺഫാഷൻ",
-    "#കേരളമഴ",
-    "#ഫാഷൻഫിലിം",
-    "#സ്റ്റൈൽവിത്ത്മഴ",
-    "#റെയിൻലൂക്ക്",
-    "#സിനിമാറ്റിക്",
-    "#MonsoonGlam",
-    "#MalayalamStyle"
+    "#MalayaliGlamour",
+    "#MalayalamReels",
+    "#KeralaFashion",
+    "#AIFashion",
+    "#OriginalContent"
   ],
-  "visual_prompt": "A visually stunning 9:16 (1080x1920) vertical video. A fictional Malayali woman, aged 28-32, with elegant features and expressive eyes, moves gracefully through a soft monsoon rain. She wears a stylish, deep emerald green, long-sleeved midi dress made of a quick-drying fabric, featuring subtle contemporary design elements, paired with chic, waterproof ankle boots. The setting is a wet, softly lit pathway, possibly with lush green foliage or a vintage-style building facade softly blurred in the background. The rain is gentle, creating a cinematic, dreamy atmosphere. The video captures a tasteful fashion-film mood.\n\nShot sequence:\n1.  **0-2s:** Cinematic close-up on her face, drops of rain gently touching her skin, a thoughtful yet confident expression. Shallow depth of field, background softly blurred.\n2.  **2-4s:** Medium shot, she turns slowly, her dress flowing subtly, a hand perhaps lightly brushing through the falling rain. Focus on her graceful movement and the texture of her outfit under the soft light.\n3.  **4-6s:** A slightly wider shot, showing her walking elegantly along the wet path, her silhouette against the diffused light, reflections on the wet ground. The mood is serene, confident, and sophisticated.\n\nLighting: Soft, diffused overcast light, highlighting the skin and fabric textures. \nColor grading: Warm, slightly desaturated tones with rich accents from her outfit and the green foliage, creating a premium, artistic aesthetic. No celebrity likenesses, no sexualized framing. Focus on fashion, mood, and natural beauty.",
-  "audio_direction": "Original, licensed ambient instrumental music with a melancholic yet hopeful tone, featuring soft piano melodies and subtle strings. Complementary natural sound effects of gentle rain (petrichor subtle hints) and distant, muffled urban sounds (if appropriate for the setting). No dialogue, no lyrics, no film songs, no celebrity voices.",
+  "visual_prompt": "A clearly fictional adult Malayali woman, age 25+, in a stylish monsoon fashion outfit under soft rain; tasteful fashion-film mood, graceful movement, cinematic close-up. Vertical 9:16, 1080x1920, 6-10 seconds, realistic cinematic lighting, natural movement, fictional adult character, no text or logos.",
+  "audio_direction": "Original Malayalam narration and royalty-free/original background ambience only.",
   "character_disclosure": "Fictional adult character. Not a real actress and not an endorsement.",
   "status": "PENDING_REVIEW",
   "video_file": "reel_02.mp4"
