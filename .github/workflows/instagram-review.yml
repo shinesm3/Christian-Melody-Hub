@@ -68,14 +68,19 @@ jobs:
           REVIEW_BATCH_SIZE: ${{ github.event_name == 'schedule' && '1' || inputs.batch_size || '4' }}
         run: python instagram_review.py prepare
 
-      - name: Render 30-second vertical Reels from supplied media (if available)
+      - name: Discover and download a small set of Pixabay stock clips
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python pixabay_media.py
+
+      - name: Render 30-second vertical Reels from supplied or downloaded stock media
         run: python render_instagram_reels.py
 
       - name: Commit dated script files to the repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add daily_scripts/
+          git add daily_scripts/ pixabay_cache.json
           if ! git diff --cached --quiet; then
             git commit -m "Add Popcorn Mollywood Reel review package"
             git push
