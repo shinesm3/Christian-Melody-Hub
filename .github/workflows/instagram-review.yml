@@ -54,18 +54,8 @@ jobs:
       - name: Check music chart metadata
         run: python music_trends.py
 
-      - name: Create one Reel brief
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          REVIEW_BATCH_SIZE: "1"
-        run: python instagram_review.py prepare
-
-      - name: Generate one separate Malayalam actress AI fan-art portrait
-        env:
-          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
-          POLLINATIONS_IMAGE_MODEL: flux
-        run: python generate_ai_images.py
+      - name: Find next actress and prepare licensed Commons spotlight
+        run: python commons_spotlight.py
 
       - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
@@ -102,7 +92,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- published/
+          git add -A -- published/ published.json
           if git diff --cached --quiet; then
             echo "No new publication record to save."
             exit 0
