@@ -12,8 +12,8 @@ This is a separate, manual-approval-first Instagram preparation pipeline. The se
   - `instagram_assets/reel_03/`
   - `instagram_assets/reel_04/`
 - Put one or more video clips or images in the matching folder. Supported formats: MP4, MOV, M4V, WEBM, JPG, PNG and WEBP.
-- Use only footage/images you own or are licensed to use. The renderer crops to a vertical frame, arranges supplied assets into a 30-second sequence, and adds optional Malayalam narration using Edge TTS.
-- If a source folder is empty, the workflow creates the creative brief but skips that MP4. It does not generate or download footage.
+- Pixabay stock footage is generic: it does not guarantee a real Malayalam actress, Nayanthara, or any specific person. Review each downloaded clip and its Pixabay licence before publishing. The renderer crops the selected assets to a vertical frame, arranges them into a 30-second sequence, and adds optional Malayalam narration using Edge TTS.
+- The workflow can automatically search Pixabay using the `PIXABAY_API_KEY` repository secret and download up to three generic stock clips per Reel into the matching folder. Pixabay search results are cached for 24 hours to reduce API requests. If the key is missing or no suitable clips are returned, the workflow creates the brief and skips the MP4.
 - Completed review MP4s and JSON briefs are stored in a private GitHub Actions artifact for 7 days.\n- Each run also saves dated `.txt` and `.json` script files under `daily_scripts/YYYY-MM-DD/` and commits them to the repository automatically.
 
 ## Optional YouTube trend discovery
@@ -83,7 +83,7 @@ The workflow does not search for, download, or attach popular Malayalam/Tamil fi
 - The Instagram review workflow is scheduled with GitHub Actions cron `0 */2 * * *` (UTC), which is every two hours. GitHub may start scheduled jobs a little later than the exact minute.
 - Each scheduled run prepares one review brief and checks music-trend metadata. Manual workflow runs can still prepare a batch of 1–4.
 - **Every Reel remains manual-approval-only.** The scheduled workflow never publishes to Instagram. Publishing still requires an APPROVED record and the separate explicit publish confirmation.
-- The current renderer only creates an MP4 when authorised source media is present in the matching `instagram_assets/reel_NN/` folder. The workflow does not yet automatically source actress footage or generate complete moving-scene video from a text prompt. Without source media, a scheduled run creates the brief and trend metadata but skips the MP4.
+- The renderer creates an MP4 when Pixabay stock clips or other authorised source media are present in the matching `instagram_assets/reel_NN/` folder. It does not source real actress footage or generate complete moving scenes from a text prompt. If Pixabay is unavailable or returns no clips, a scheduled run creates the brief and trend metadata but skips the MP4.
 - Original/licensed audio or Malayalam narration is required for a rendered MP4. Commercial film songs are not automatically downloaded or embedded.
 
 # Instagram publishing addendum
@@ -135,3 +135,12 @@ The source review artifact must still be available (7-day retention). The publis
 - Only publish footage, narration and music you own or are licensed to use on Instagram.
 - Instagram token validity and refresh requirements are controlled by Meta. Refresh/replace the token in GitHub Actions secrets if Meta reports it expired or invalid.
 - A successful workflow run records the Instagram media ID. If a request times out after Instagram may have published, check the account before retrying to avoid duplicates.
+
+
+## Pixabay stock footage integration
+
+- Add the Pixabay API key as the repository Actions secret named `PIXABAY_API_KEY`. Never place the key in source code or chat.
+- The scheduled review workflow makes a small number of Pixabay video-search requests and caches each query result for 24 hours in `pixabay_cache.json`.
+- It downloads up to three stock clips for each Reel into `instagram_assets/reel_NN/`; the existing renderer combines them into the 30-second vertical review MP4.
+- Stock footage is generic and must not be labelled as a specific actress or celebrity. Review every clip for suitability and licence restrictions before approval.
+- Pixabay API limits and licence terms apply. This automation is deliberately limited; do not use it for bulk harvesting or standalone redistribution. See [Pixabay API documentation](https://pixabay.com/api/docs/) and [Pixabay Content License](https://pixabay.com/service/license-summary/).
