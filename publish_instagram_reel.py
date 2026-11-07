@@ -111,7 +111,7 @@ def publish(video_url: str, caption: str) -> str:
         params={
             "media_type": "REELS",
             "video_url": video_url,
-            "caption": caption[:2200],
+            "caption": caption,
             "share_to_feed": "true",
         },
     )
@@ -201,11 +201,13 @@ def main() -> None:
     caption_lines.extend(["", "Photo credits:"])
     for photo in photos:
         caption_lines.append(f"Photo: {photo['author']}, {photo['license']}, via Wikimedia Commons: {photo['file_page_url']}")
-    caption_lines.extend(["", "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
+    caption_lines.extend(["", "Facts source: " + str(spotlight.get("wikipedia_url", "")), "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
     caption = "\\n".join(caption_lines).strip()
     if not caption:
         raise SystemExit("Caption is empty; refusing to publish.")
 
+    if len(caption) > 2200:
+        raise SystemExit("Caption including required photo credits exceeds Instagram's 2,200-character limit; refusing to publish.")
     validate_mp4(video_path)
     public_video_url = upload_cloudinary(video_path)
     media_id = publish(public_video_url, caption)
