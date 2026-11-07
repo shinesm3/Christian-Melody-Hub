@@ -2,6 +2,7 @@ client_secret.json
 token.pickle
 *.mp4
 *.mp3
+!instagram_assets/music/*.mp3
 *.log
 __pycache__/
 *.pyc
