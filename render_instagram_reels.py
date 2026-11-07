@@ -75,10 +75,10 @@ def create_original_instrumental(path: Path, seed: int) -> None:
 
 def render_one(index: int, brief: dict) -> bool:
     folder = ASSETS / f"reel_{index:02d}"
-    files = sorted(p for p in folder.glob("*") if p.is_file() and p.suffix.lower() in SUPPORTED)
+    ai_image = folder / "ai_generated.png"
+    files = [ai_image] if ai_image.is_file() else []
     if not files:
-        print(f"[info] No source media in {folder}; skipping MP4.")
-        return False
+        raise SystemExit(f"AI-generated image missing for {folder.name}; refusing generic stock fallback.")
 
     # Select a user-supplied original/licensed Malayalam or Tamil track.
     music_dir = ASSETS / "music"
