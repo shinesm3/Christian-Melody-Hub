@@ -1,0 +1,82 @@
+name: Popcorn Mollywood - Publish Approved Instagram Reel
+
+on:
+  workflow_dispatch:
+    inputs:
+      reel_date:
+        description: "Date folder of the approved Reel (YYYY-MM-DD)"
+        required: true
+        type: string
+      reel_number:
+        description: "Approved Reel number"
+        required: true
+        type: choice
+        options: ["01", "02", "03", "04"]
+      source_run_id:
+        description: "Run ID of the Instagram Review Queue run that created the video"
+        required: true
+        type: string
+      source_run_number:
+        description: "Run number of that same review run (shown in Actions)"
+        required: true
+        type: string
+      confirm_publish:
+        description: "I have watched this Reel and approve publishing it to Instagram"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: popcorn-instagram-publish-${{ inputs.reel_date }}-${{ inputs.reel_number }}
+  cancel-in-progress: false
+
+jobs:
+  publish-approved-reel:
+    if: ${{ inputs.confirm_publish == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository and approval record
+        uses: actions/checkout@v4
+
+      - name: Download the private review artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: popcorn-instagram-review-${{ inputs.source_run_number }}
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: review_artifact
+
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: Validate approval, upload media and publish Reel
+        env:
+          REEL_DATE: ${{ inputs.reel_date }}
+          REEL_NUMBER: ${{ inputs.reel_number }}
+          CONFIRM_PUBLISH: ${{ inputs.confirm_publish }}
+          REVIEW_ARTIFACT_DIR: review_artifact
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_GRAPH_BASE: https://graph.instagram.com
+          INSTAGRAM_GRAPH_VERSION: v25.0
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: python publish_instagram_reel.py
+
+      - name: Commit publication record (prevents accidental duplicate publishing)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add published/
+          git commit -m "Record published Instagram Reel"
+          git push
