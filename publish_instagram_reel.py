@@ -188,6 +188,8 @@ def main() -> None:
         raise SystemExit("Matching Reel caption JSON was not found in the review artifact.")
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
     caption = str(brief.get("caption_ml", "")).strip()
+    if brief.get("media_type") == "AI_GENERATED_IMAGE":
+        caption = (caption + "\n\nAI-generated fictional character; not a real actress.").strip()
     hashtags = brief.get("hashtags", [])
     if isinstance(hashtags, list):
         caption = (caption + "\n\n" + " ".join(str(tag) for tag in hashtags)).strip()
