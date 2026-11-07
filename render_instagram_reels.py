@@ -73,73 +73,97 @@ def create_original_instrumental(path: Path, seed: int) -> None:
             wav.writeframesraw(chunk)
 
 
-def render_one(index: int, brief: dict) -> bool:
-    folder = ASSETS / f"reel_{index:02d}"
-    ai_image = folder / "ai_generated.png"
-    files = [ai_image] if ai_image.is_file() else []
-    if not files:
-        raise SystemExit(f"AI-generated image missing for {folder.name}; refusing generic stock fallback.")
+def wrap_text(draw, text, font, max_width):
+    words = str(text).split()
+    lines, current = [], ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if draw.textbbox((0, 0), candidate, font=font)[2] <= max_width:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
 
-    # Select a user-supplied original/licensed Malayalam or Tamil track.
+def render_one(index: int, brief: dict) -> bool:
+    from PIL import Image, ImageDraw, ImageFont
+    spotlight_path = QUEUE / "spotlight.json"
+    if not spotlight_path.is_file():
+        raise SystemExit("Licensed Commons spotlight metadata is missing; refusing to publish.")
+    spotlight = json.loads(spotlight_path.read_text(encoding="utf-8"))
+    photos = spotlight.get("photos", [])
+    if len(photos) < 3:
+        raise SystemExit("At least 3 licensed Commons photos are required.")
+    for photo in photos:
+        if not all(photo.get(k) for k in ("file", "sha256", "file_page_url", "author", "license")):
+            raise SystemExit("Photo licence/author metadata is incomplete; refusing to render.")
+        if not (QUEUE / photo["file"]).is_file():
+            raise SystemExit(f"Licensed Commons photo is missing: {photo['file']}")
+
     music_dir = ASSETS / "music"
     music_exts = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"}
     music_files = sorted(p for p in music_dir.glob("*") if p.is_file() and p.suffix.lower() in music_exts) if music_dir.exists() else []
-    if music_files:
-        music = music_files[(index - 1) % len(music_files)]
-    else:
-        music = QUEUE / f"original_instrumental_{index:02d}.wav"
+    music = music_files[(index - 1) % len(music_files)] if music_files else QUEUE / f"original_instrumental_{index:02d}.wav"
+    if not music_files:
         create_original_instrumental(music, index)
-        print(f"[ok] Generated original instrumental soundtrack: {music.name}")
 
-    output = QUEUE / f"reel_{index:02d}.mp4"
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    title_font = ImageFont.truetype(font_path, 64)
+    fact_font = ImageFont.truetype(font_path, 42)
+    small_font = ImageFont.truetype(font_path, 25)
+    slides = []
+    for n, photo in enumerate(photos):
+        source = Image.open(QUEUE / photo["file"]).convert("RGB")
+        # Crop to full-screen portrait; no AI edits or face transformations.
+        ratio = max(W / source.width, H / source.height)
+        source = source.resize((int(source.width * ratio), int(source.height * ratio)), Image.Resampling.LANCZOS)
+        left = (source.width - W) // 2
+        top = (source.height - H) // 2
+        frame = source.crop((left, top, left + W, top + H))
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+        draw.rectangle((0, 1300, W, H), fill=(0, 0, 0, 165))
+        frame = Image.alpha_composite(frame.convert("RGBA"), overlay)
+        draw = ImageDraw.Draw(frame)
+        draw.text((64, 1360), spotlight["actress"], font=title_font, fill="white", stroke_width=2, stroke_fill="black")
+        fact = spotlight["facts"][n % len(spotlight["facts"])]
+        lines = wrap_text(draw, fact, fact_font, W - 128)
+        y = 1460
+        for line in lines[:4]:
+            draw.text((64, y), line, font=fact_font, fill="white", stroke_width=1, stroke_fill="black")
+            y += 58
+        draw.text((64, 1810), "UNOFFICIAL FAN PAGE • PHOTO CREDIT IN CAPTION", font=small_font, fill="white")
+        slide = QUEUE / f"spotlight_slide_{n+1:02d}.jpg"
+        frame.convert("RGB").save(slide, quality=94)
+        slides.append(slide)
+
+    segment = DURATION / len(slides)
+    filters, inputs = [], []
+    for n, path in enumerate(slides):
+        inputs += ["-loop", "1", "-t", f"{segment:.3f}", "-i", str(path)]
+        filters.append(
+            f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
+            f"zoompan=z='min(zoom+0.00035,1.06)':d={int(segment*FPS)}:s={W}x{H}:fps={FPS},"
+            f"setsar=1,format=yuv420p[v{n}]"
+        )
+    concat_in = "".join(f"[v{n}]" for n in range(len(slides)))
+    filters.append(f"{concat_in}concat=n={len(slides)}:v=1:a=0,trim=duration={DURATION},setpts=PTS-STARTPTS[outv]")
     silent = QUEUE / f"reel_{index:02d}_silent.mp4"
-    narration = QUEUE / f"reel_{index:02d}_voice.mp3"
-    segment = DURATION / len(files)
-    filters = []
-    inputs = []
-    for n, path in enumerate(files):
-        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-            inputs += ["-loop", "1", "-t", f"{segment:.3f}", "-i", str(path)]
-        else:
-            inputs += ["-stream_loop", "-1", "-i", str(path)]
-        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
-            filters.append(
-                f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
-                f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
-                f"zoompan=z='min(zoom+0.0005,1.08)':d={int(segment*FPS)}:s={W}x{H}:fps={FPS},"
-                f"setsar=1,format=yuv420p[v{n}]"
-            )
-        else:
-            filters.append(
-                f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
-                f"scale={W}:{H}:force_original_aspect_ratio=increase,"
-                f"crop={W}:{H},fps={FPS},setsar=1,format=yuv420p[v{n}]"
-            )
-    concat_in = "".join(f"[v{n}]" for n in range(len(files)))
-    filters.append(f"{concat_in}concat=n={len(files)}:v=1:a=0,trim=duration={DURATION},setpts=PTS-STARTPTS[outv]")
-    cmd = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
-           "-map", "[outv]", "-an", "-c:v", "libx264", "-preset", "veryfast",
-           "-crf", "21", "-r", str(FPS), "-pix_fmt", "yuv420p",
-           "-t", str(DURATION), str(silent)]
-    subprocess.run(cmd, check=True, capture_output=True, text=True)
-
-    if music:
-        audio_inputs = ["-stream_loop", "-1", "-i", str(music)]
-        audio_filter = f"[1:a]volume=0.85,atrim=duration={DURATION}[aout]"
-        subprocess.run([
-            "ffmpeg", "-y", "-i", str(silent), *audio_inputs,
-            "-filter_complex", audio_filter,
-            "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "192k", "-t", str(DURATION),
-            "-movflags", "+faststart", str(output)
-        ], check=True, capture_output=True, text=True)
-        print(f"[ok] Added original/licensed soundtrack: {music.name}")
-    else:
-        silent.replace(output)
-        raise RuntimeError("Original instrumental soundtrack was not available; refusing to render a silent Reel.")
-
+    output = QUEUE / f"reel_{index:02d}.mp4"
+    subprocess.run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
+        "-map", "[outv]", "-an", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "21", "-r", str(FPS), "-pix_fmt", "yuv420p", "-t", str(DURATION),
+        str(silent)], check=True, capture_output=True, text=True)
+    subprocess.run(["ffmpeg", "-y", "-i", str(silent), "-stream_loop", "-1", "-i", str(music),
+        "-filter_complex", f"[1:a]volume=0.85,atrim=duration={DURATION}[aout]",
+        "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac",
+        "-b:a", "192k", "-t", str(DURATION), "-movflags", "+faststart", str(output)],
+        check=True, capture_output=True, text=True)
     silent.unlink(missing_ok=True)
-    print(f"[ok] Rendered {output} (30s, 1080x1920, 30fps)")
+    print(f"[ok] Rendered {spotlight['actress']} spotlight: {len(slides)} licensed photos, 30s, 1080x1920.")
     return True
 
 def main() -> None:
