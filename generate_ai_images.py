@@ -30,38 +30,25 @@ def main() -> None:
     if not items:
         raise SystemExit("No Reel briefs found in manifest.")
 
-    actresses = [
-        "Nayanthara",
-        "Nithya Menen",
-        "Namitha",
-        "Manju Warrier",
-        "Parvathy Thiruvothu",
-        "Aishwarya Lekshmi",
-        "Anusree",
-        "Mamta Mohandas",
-    ]
-    # One portrait per Reel; rotate the featured actress deterministically by run date/index.
+    # Generate original fictional characters only; do not imitate real actresses.
     for index, brief in enumerate(items, 1):
         folder = ASSETS / f"reel_{index:02d}"
         folder.mkdir(parents=True, exist_ok=True)
         for stale in folder.glob("pixabay_*.mp4"):
             stale.unlink(missing_ok=True)
 
-        seed_text = f"{manifest.get('date', '')}-{manifest.get('created_at', '')}-{index}-{brief.get('title_en', '')}"
-        seed = sum(ord(ch) for ch in seed_text)
-        actress = actresses[seed % len(actresses)]
-        direction = brief.get("visual_prompt") or brief.get("title_en") or "premium Malayalam cinema fashion editorial"
+        direction = brief.get("visual_prompt") or brief.get("title_en") or "premium South Indian fashion editorial"
         prompt = (
-            f"Create a photorealistic, tasteful AI fan-art fashion portrait depicting Malayalam actress {actress}. "
-            "A respectful, non-explicit celebrity fashion editorial, elegant confident expression, premium "
-            "South Indian styling, beautiful saree or sophisticated contemporary couture, tasteful blouse, "
-            "traditional jewellery, natural makeup, realistic skin texture, cinematic soft lighting, "
-            "luxury editorial photography, shallow depth of field. Adult woman, fully clothed, no nudity, "
-            "no lingerie, no sexualized pose. Single person, single standalone portrait, vertical composition, "
-            "no collage, no panels, no text, no watermark, no logos. Clearly label the published post as "
-            "AI-generated fan art, not an authentic photograph or endorsement. Creative direction: "
-            f"{direction}. "
-            "Keep the face recognizable as the named public figure, while avoiding any claim this is a real photo."
+            "Create a photorealistic, tasteful AI fashion portrait of one entirely fictional "
+            "adult South Indian woman aged 25 or older. The character must not resemble, imitate, "
+            "or be identifiable as any real actress, celebrity, influencer, or public figure. "
+            "Elegant confident expression, premium Kerala and South Indian styling, beautiful "
+            "saree or sophisticated contemporary couture, traditional jewellery, natural makeup, "
+            "realistic skin texture, cinematic soft lighting, luxury editorial photography, "
+            "shallow depth of field. Fully clothed, no nudity, no lingerie, no sexualized pose. "
+            "One person, one standalone portrait, vertical composition, no collage, no panels, "
+            "no text, no watermark, no logos. Creative direction: "
+            f"{direction}. The result must be an original fictional character, not a likeness."
         )
         url = f"{API_BASE}/image/{quote(prompt, safe='')}"
         response = requests.get(
@@ -87,18 +74,15 @@ def main() -> None:
             im = ImageOps.fit(im, (1024, 1536), method=Image.Resampling.LANCZOS)
             im.save(image_path, format="PNG", optimize=True)
 
-        brief["media_type"] = "AI_GENERATED_SINGLE_CELEBRITY_FAN_ART_PORTRAIT"
+        brief["media_type"] = "AI_GENERATED_FICTIONAL_CHARACTER"
         brief["image_file"] = image_path.relative_to(ROOT).as_posix()
-        brief["featured_actress"] = actress
-        brief["character_disclosure"] = (
-            f"AI-generated fan art depicting {actress}; not an authentic photograph or endorsement."
-        )
+        brief["character_disclosure"] = "AI-generated fictional character; not a real person or endorsement."
         (QUEUE / f"reel_{index:02d}.json").write_text(
             json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         print(f"[ok] Generated one separate AI fan-art portrait for Reel {index:02d}: {actress}")
 
-    manifest["media_source"] = "Pollinations AI-generated single celebrity fan-art portrait"
+    manifest["media_source"] = "Pollinations AI-generated original fictional character portrait"
     manifest["image_generation_model"] = MODEL
     manifest["items"] = items
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
