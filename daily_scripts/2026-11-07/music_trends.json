@@ -1,10 +1,208 @@
 {
-  "generated_at": "2026-11-07T17:50:12.491159+00:00",
+  "generated_at": "2026-11-07T18:11:35.509950+00:00",
   "region": "India",
   "source": "Apple Music RSS public chart",
   "source_url": "https://rss.applemarketingtools.com/api/v2/in/music/most-played/100/songs.json",
   "rights_notice": "Metadata and links only. No audio is downloaded or embedded. Check Instagram in-app music availability and usage rights before selecting a commercial track.",
-  "items": [],
-  "status": "SOURCE_UNAVAILABLE",
-  "error": "HTTPSConnectionPool(host='rss.marketingtools.apple.com', port=443): Read timed out. (read timeout=25)"
+  "items": [
+    {
+      "rank_in_india_top_100": 2,
+      "language": "Tamil",
+      "title": "Veezha Veera (From \"OM Chapter 1: Udhiram  - The Blood Wood\") [Tamil]",
+      "artist": "Sai Abhyankkar, Tippu & Arun Srinivasan",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/veezha-veera-from-om-chapter-1-udhiram-the-blood-wood-tamil/6824473544?i=6824473553",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 5,
+      "language": "Tamil",
+      "title": "One Name",
+      "artist": "Anirudh Ravichander & Super Subu",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/one-name/6817733404?i=6817733637",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 7,
+      "language": "Tamil",
+      "title": "One Sun One Moon",
+      "artist": "Anirudh Ravichander, Super Subu, M.S Krsna & HEISENBERG",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/one-sun-one-moon/6817733404?i=6817733410",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 10,
+      "language": "Tamil",
+      "title": "Radhimaa (feat. Sai Smriti) [From \"Think Indie\"]",
+      "artist": "Sai Abhyankkar, Nargis Teji, Asma Teji & Vivek",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/radhimaa-feat-sai-smriti-from-think-indie/6804643156?i=6804643315",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 11,
+      "language": "Tamil",
+      "title": "Bindaas",
+      "artist": "Deepthi Suresh, Anirudh Ravichander & Super Subu",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/bindaas/6817733404?i=6817733628",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 15,
+      "language": "Tamil",
+      "title": "Putaapu Gang",
+      "artist": "Anirudh Ravichander & Thamizh Aadhavan",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/putaapu-gang/6817733404?i=6817733631",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 18,
+      "language": "Tamil",
+      "title": "Ala Bolelo",
+      "artist": "Anirudh Ravichander & Arunraja Kamaraj",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/ala-bolelo/6817733404?i=6817733406",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 24,
+      "language": "Tamil",
+      "title": "Magale (From \"Baththa\")",
+      "artist": "Sai Abhyankkar, Harini & Karthik Netha",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/magale-from-baththa/6810160390?i=6810160531",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 33,
+      "language": "Tamil",
+      "title": "Raga of Revenge (From \"DC\")",
+      "artist": "Anirudh Ravichander",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/raga-of-revenge-from-dc/6769824426?i=6769824836",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 40,
+      "language": "Tamil",
+      "title": "Pavazha Malli (From \"Think Indie\")",
+      "artist": "Sai Abhyankkar, Shruti Haasan & Vivek",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/pavazha-malli-from-think-indie/1881837850?i=1881837853",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 49,
+      "language": "Tamil",
+      "title": "Jailer 2 Theme",
+      "artist": "Anirudh Ravichander, M.S Krsna & Super Subu",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/jailer-2-theme/6817733404?i=6817733413",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 56,
+      "language": "Tamil",
+      "title": "Alaakaa Loova (From \"OM Chapter 1: Udhiram  - The Blood Wood\") [Tamil]",
+      "artist": "Sai Abhyankkar & Rokesh",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/alaakaa-loova-from-om-chapter-1-udhiram-the-blood-wood-tamil/6795543541?i=6795543551",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 62,
+      "language": "Tamil",
+      "title": "Shaitaan",
+      "artist": "Anirudh Ravichander, Romy, Vivek & Super Subu",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/shaitaan/6817733404?i=6817733633",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 69,
+      "language": "Tamil",
+      "title": "Monica (From \"Coolie\") (Tamil)",
+      "artist": "Anirudh Ravichander, Sublahshini, Asal Kolaar & Vishnu Edavan",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/monica-from-coolie-tamil/1826025329?i=1826025330",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 74,
+      "language": "Malayalam",
+      "title": "Aeroplane (From \"Scene\")",
+      "artist": "Sushin Shyam, Gana Bala & Rajpriyan",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/aeroplane-from-scene/6824494488?i=6824494580",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 81,
+      "language": "Tamil",
+      "title": "Netru Ponavai",
+      "artist": "Anirudh Ravichander, Shankar Mahadevan & Vignesh Shivan",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/netru-ponavai/6817733404?i=6817733411",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 84,
+      "language": "Tamil",
+      "title": "Veera Veera (From \"OM Chapter 1: Udhiram  - The Blood Wood\") [Telugu]",
+      "artist": "Sai Abhyankkar, Ritesh G Rao & Kasarla Shyam",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/veera-veera-from-om-chapter-1-udhiram-the-blood-wood-telugu/6824473460?i=6824473740",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    },
+    {
+      "rank_in_india_top_100": 96,
+      "language": "Tamil",
+      "title": "Hukum Reloaded",
+      "artist": "Anirudh Ravichander & Super Subu",
+      "album": "",
+      "track_url": "https://music.apple.com/in/album/hukum-reloaded/6817733404?i=6817733641",
+      "trend_source": "Apple Music India Top 100",
+      "selection_status": "CHECK_IN_INSTAGRAM_MUSIC_LIBRARY",
+      "usage_status": "NOT_LICENSE_VERIFIED"
+    }
+  ],
+  "status": "OK"
 }
