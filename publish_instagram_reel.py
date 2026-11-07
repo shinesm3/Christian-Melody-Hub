@@ -146,25 +146,29 @@ def publish(video_url: str, caption: str) -> str:
 
 
 def main() -> None:
-    reel_date = required("REEL_DATE")
+    reel_date = os.getenv("REEL_DATE", datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()
     reel_number = required("REEL_NUMBER")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", reel_date):
         raise SystemExit("REEL_DATE must use YYYY-MM-DD.")
     datetime.strptime(reel_date, "%Y-%m-%d")
     if reel_number not in {"01", "02", "03", "04"}:
         raise SystemExit("REEL_NUMBER must be 01, 02, 03 or 04.")
-    if os.getenv("CONFIRM_PUBLISH", "").lower() != "true":
-        raise SystemExit("Safety stop: set the workflow's Publish confirmation to true only after approval.")
+    auto_publish = os.getenv("AUTO_PUBLISH", "").lower() == "true"
+    if not auto_publish and os.getenv("CONFIRM_PUBLISH", "").lower() != "true":
+        raise SystemExit("Safety stop: manual publishing requires explicit confirmation.")
 
     source_run_number = required("SOURCE_RUN_NUMBER")
     if not source_run_number.isdigit():
         raise SystemExit("SOURCE_RUN_NUMBER must be numeric.")
-    approval_path = ROOT / "approvals" / reel_date / f"run_{source_run_number}" / f"reel_{reel_number}.json"
-    if not approval_path.is_file():
-        raise SystemExit(f"No approval record found: {approval_path}")
-    approval = json.loads(approval_path.read_text(encoding="utf-8"))
-    if approval.get("decision") != "APPROVED" or str(approval.get("source_run_number")) != source_run_number:
-        raise SystemExit("Safety stop: this exact review run and Reel do not have a matching APPROVED decision.")
+    if not auto_publish:
+        approval_path = ROOT / "approvals" / reel_date / f"run_{source_run_number}" / f"reel_{reel_number}.json"
+        if not approval_path.is_file():
+            raise SystemExit(f"No approval record found: {approval_path}")
+        approval = json.loads(approval_path.read_text(encoding="utf-8"))
+        if approval.get("decision") != "APPROVED" or str(approval.get("source_run_number")) != source_run_number:
+            raise SystemExit("Safety stop: this exact review run and Reel do not have a matching APPROVED decision.")
+    else:
+        print("Scheduled automatic publishing enabled.")
 
     published_path = ROOT / "published" / reel_date / f"reel_{reel_number}.json"
     if published_path.exists():
