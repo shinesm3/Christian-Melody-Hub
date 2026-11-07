@@ -53,10 +53,10 @@ The existing YouTube Shorts workflow is intentionally untouched.
 After the daily script workflow has completed:
 
 1. Open **Actions → Popcorn Mollywood - Reel Approval → Run workflow**.
-2. Enter the date folder exactly as shown under `daily_scripts/` (for example, `2026-11-07`).
-3. Select the Reel number (`01` to `04`).
+2. Enter the Reel date and Reel number.
+3. Enter the **source review run number** shown in the Actions run list for the exact artifact you watched.
 4. Select **APPROVED** or **REJECTED**, then run the workflow.
-5. The decision is recorded in `approvals/YYYY-MM-DD/reel_NN.json`. If approved, it still does not publish automatically; run the separate publisher workflow and confirm publication.
+5. The decision is recorded under `approvals/YYYY-MM-DD/run_RUN_NUMBER/reel_NN.json`, so approval cannot carry over to another two-hour run. If approved, it still does not publish automatically; run the separate publisher workflow and confirm publication.
 
 This approval workflow only records your decision. It does not publish to Instagram. A future publishing workflow must check for an APPROVED decision and must not publish rejected or unreviewed Reels.
 
@@ -92,7 +92,7 @@ The workflow does not search for, download, or attach popular Malayalam/Tamil fi
 
 The separate workflow **Popcorn Mollywood - Publish Approved Instagram Reel** publishes one Reel only when all of these checks pass:
 
-- The selected date/number has an `approvals/YYYY-MM-DD/reel_NN.json` record with `decision: APPROVED`.
+- The selected date, Reel number and source run number have a matching `approvals/YYYY-MM-DD/run_RUN_NUMBER/reel_NN.json` record with `decision: APPROVED`.
 - The operator checks the workflow's explicit **Publish confirmation** box.
 - The selected source review run still has its private review artifact (review artifacts expire after 7 days).
 - The artifact contains exactly one matching MP4 and its matching JSON caption brief.
@@ -122,7 +122,7 @@ Cloudinary account setup: create an account, open the Console/API Keys page, and
 
 1. Run **Actions → Popcorn Mollywood - Instagram Review Queue** and note its run ID and run number from the run page/URL and Actions list.
 2. Download and watch the review artifact. Confirm the correct MP4 and caption.
-3. Run **Actions → Popcorn Mollywood - Reel Approval**, select the date and Reel number, and choose **APPROVED**.
+3. Run **Actions → Popcorn Mollywood - Reel Approval**, select the date and Reel number, enter the exact source review run number, and choose **APPROVED**.
 4. Run **Actions → Popcorn Mollywood - Publish Approved Instagram Reel**.
 5. Enter the same date and Reel number, plus the source review run ID and run number.
 6. Check **I have watched this Reel and approve publishing it to Instagram**, then run the workflow.
