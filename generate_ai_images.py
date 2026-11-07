@@ -80,7 +80,7 @@ def main() -> None:
         (QUEUE / f"reel_{index:02d}.json").write_text(
             json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(f"[ok] Generated one separate AI fan-art portrait for Reel {index:02d}: {actress}")
+        print(f"[ok] Generated one separate fictional AI portrait for Reel {index:02d}.")
 
     manifest["media_source"] = "Pollinations AI-generated original fictional character portrait"
     manifest["image_generation_model"] = MODEL
