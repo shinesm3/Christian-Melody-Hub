@@ -1,37 +1,27 @@
-name: Popcorn Mollywood - Instagram Review Queue
+name: Popcorn Mollywood - Hourly AI Instagram Reels
 
 on:
   schedule:
     - cron: "0 * * * *" # Every hour
   workflow_dispatch:
     inputs:
-      batch_size:
-        description: "Number of original Reel packages to prepare (1-4)"
+      publish:
+        description: "Publish the generated Reel to Instagram (public post)"
         required: true
-        default: "4"
-        type: choice
-        options:
-          - "1"
-          - "2"
-          - "3"
-          - "4"
-      publish_test:
-        description: "Publish Reel 01 to Instagram after rendering (public post)"
-        required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: popcorn-instagram-review
+  group: popcorn-mollywood-hourly-publish
   cancel-in-progress: false
 
 jobs:
-  prepare-review-queue:
+  create-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,70 +41,57 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Discover popular YouTube topics (optional, metadata only)
+      - name: Discover optional YouTube topics
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           if [ -n "$YOUTUBE_API_KEY" ]; then
             python youtube_trends.py
           else
-            echo "YOUTUBE_API_KEY is not configured; skipping optional YouTube trend discovery."
+            echo "No YouTube API key; skipping optional trend discovery."
           fi
 
-      - name: Check public Malayalam and Tamil music chart metadata
+      - name: Check music chart metadata
         run: python music_trends.py
 
-      - name: Create original AI scene briefs and review manifest
+      - name: Create one Reel brief
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          # Scheduled runs create one Reel package every hour.
-          # Manual runs retain the selected batch size.
-          REVIEW_BATCH_SIZE: ${{ github.event_name == 'schedule' && '1' || inputs.batch_size || '4' }}
+          REVIEW_BATCH_SIZE: "1"
         run: python instagram_review.py prepare
 
-      - name: Generate original fictional-adult AI glamour images
+      - name: Generate one separate AI actress fan-art portrait
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_IMAGE_MODEL: gemini-3.1-flash-image
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+          POLLINATIONS_IMAGE_MODEL: flux
         run: python generate_ai_images.py
 
-      - name: Render 30-second vertical AI image Reels
+      - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
 
-      - name: Commit dated script files to the repository
+      - name: Save publication history and generated script
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p published
           touch published/.gitkeep
-          for path in daily_scripts pixabay_cache.json published; do
-            if [ -e "$path" ]; then
-              git add -A -- "$path"
-            else
-              echo "Skipping missing path: $path"
-            fi
-          done
-          if ! git diff --cached --quiet; then
-            git commit -m "Add Popcorn Mollywood Reel review package"
-            git push
-          else
-            echo "No new dated script changes to commit."
-          fi
+          git add -A -- daily_scripts published
+          git commit -m "Prepare hourly Popcorn Mollywood AI Reel" || echo "No script changes to commit."
+          git push
 
-      - name: Upload private review package
+      - name: Upload generated Reel as a private workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: popcorn-instagram-review-${{ github.run_number }}
+          name: popcorn-mollywood-reel-${{ github.run_number }}
           path: |
             review_queue/
-            trend_discovery.json
-            music_trends.json
-          if-no-files-found: warn
+            instagram_assets/reel_01/ai_generated.png
+          if-no-files-found: error
           retention-days: 7
 
-      - name: Automatically publish scheduled Reel to Instagram
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      - name: Publish Reel to Instagram
+        if: ${{ github.event_name == 'schedule' || inputs.publish == true }}
         env:
           AUTO_PUBLISH: "true"
           REEL_NUMBER: "01"
