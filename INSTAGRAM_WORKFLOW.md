@@ -31,7 +31,7 @@ This is a separate, manual-approval-first Instagram preparation pipeline. The se
 3. Add licensed source media to the matching `instagram_assets/reel_NN/` folders and commit it before running.
 4. Download the private artifact `popcorn-instagram-review-<run number>`.
 5. Watch each MP4 and review its Malayalam narration, caption and hashtags.
-6. Only after you approve a specific Reel should it be sent to the Instagram publishing step. That publishing step is not enabled yet.
+6. After approval is recorded, use the separate **Popcorn Mollywood - Publish Approved Instagram Reel** workflow. It requires an additional explicit publish confirmation.
 
 ## Creative direction and rights
 
@@ -41,7 +41,7 @@ This is a separate, manual-approval-first Instagram preparation pipeline. The se
 
 ## Instagram publishing
 
-Publishing is **not enabled yet**. The selected rule is manual approval for every Reel; no Reel should publish without your approval. To connect publishing, the account needs to be a Professional Creator or Business account, connected to a Facebook Page, with a Meta app and required Instagram Graph API permissions. Approved videos also need a secure, publicly reachable HTTPS media URL; GitHub Actions artifacts are private review files and are not a permanent media host. Add Meta credentials only as GitHub repository Actions secrets, never in chat or source code.
+Publishing is configured as a separate manual workflow. Each Reel must have an APPROVED record and a second explicit publish confirmation. Approved videos are uploaded to Cloudinary for public HTTPS delivery before Instagram fetches them. Keep Meta and Cloudinary credentials only in GitHub Actions secrets.
 
 ## Existing YouTube workflow
 
@@ -56,7 +56,7 @@ After the daily script workflow has completed:
 2. Enter the date folder exactly as shown under `daily_scripts/` (for example, `2026-11-07`).
 3. Select the Reel number (`01` to `04`).
 4. Select **APPROVED** or **REJECTED**, then run the workflow.
-5. The decision is recorded in `approvals/YYYY-MM-DD/reel_NN.json`.
+5. The decision is recorded in `approvals/YYYY-MM-DD/reel_NN.json`. If approved, it still does not publish automatically; run the separate publisher workflow and confirm publication.
 
 This approval workflow only records your decision. It does not publish to Instagram. A future publishing workflow must check for an APPROVED decision and must not publish rejected or unreviewed Reels.
 
