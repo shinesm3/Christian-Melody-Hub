@@ -53,7 +53,6 @@ def main() -> None:
         for stale in folder.glob("pixabay_*.mp4"):
             stale.unlink(missing_ok=True)
 
-        direction = brief.get("visual_prompt") or brief.get("title_en") or "premium South Indian fashion editorial"
         looks = [
             "an elegant Kerala kasavu saree with antique gold jewellery in a heritage courtyard",
             "a rich jewel-tone silk saree in a softly lit traditional Kerala home",
@@ -70,7 +69,7 @@ def main() -> None:
             "natural makeup, realistic skin texture, premium jewellery, cinematic soft lighting and shallow depth of field. "
             "No nudity, no lingerie, no sexualized pose, no misleading endorsement, no brand logos, no text or watermark. "
             "One person, one standalone portrait, vertical composition, no collage, no panels. "
-            f"Additional creative direction: {direction}. This is unofficial AI-generated fan art, not a real photograph. "
+            "This is unofficial AI-generated fan art, not a real photograph. "
             f"Variation seed {run_number * 1000 + index}; create a fresh, distinct composition."
         )
         url = f"{API_BASE}/image/{quote(prompt, safe='')}"
