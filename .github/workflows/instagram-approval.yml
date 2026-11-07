@@ -55,7 +55,7 @@ jobs:
           run_number = os.environ["SOURCE_RUN_NUMBER"]
           decision = os.environ["DECISION"]
 
-          if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", reel_date):
+          if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", reel_date):
               raise SystemExit("Date must use YYYY-MM-DD.")
           date.fromisoformat(reel_date)
           if reel_number not in {"01", "02", "03", "04"}:
@@ -76,7 +76,7 @@ jobs:
               "note": "Approval applies only to this exact review run and Reel. It does not publish to Instagram."
           }
           target = approval_dir / f"reel_{reel_number}.json"
-          target.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          target.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print(f"Recorded {decision} for Reel {reel_number}, review run {run_number}. No Instagram upload was attempted.")
           PY
 
