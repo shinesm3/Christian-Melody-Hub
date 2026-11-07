@@ -1,0 +1,10 @@
+{
+  "generated_at": "2026-11-07T08:42:21.415404+00:00",
+  "region": "India",
+  "source": "Apple Music RSS public chart",
+  "source_url": "https://rss.applemarketingtools.com/api/v2/in/music/most-played/100/songs.json",
+  "rights_notice": "Metadata and links only. No audio is downloaded or embedded. Check Instagram in-app music availability and usage rights before selecting a commercial track.",
+  "items": [],
+  "status": "SOURCE_UNAVAILABLE",
+  "error": "HTTPSConnectionPool(host='rss.marketingtools.apple.com', port=443): Read timed out. (read timeout=25)"
+}
