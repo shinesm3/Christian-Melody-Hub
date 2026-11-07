@@ -3,7 +3,6 @@
 from __future__ import annotations
 import json
 import os
-import random
 from pathlib import Path
 from urllib.parse import quote
 
@@ -44,11 +43,10 @@ def main() -> None:
     if not items:
         raise SystemExit("No Reel briefs found in manifest.")
 
-    used = set()
+    run_number = int(os.getenv("GITHUB_RUN_NUMBER", "1"))
     for index, brief in enumerate(items, 1):
-        available = [name for name in ACTRESSES if name not in used] or ACTRESSES
-        actress = random.choice(available)
-        used.add(actress)
+        # Deterministic rotation: each new Actions run selects the next actress.
+        actress = ACTRESSES[(run_number - 1) % len(ACTRESSES)]
 
         folder = ASSETS / f"reel_{index:02d}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -62,7 +60,9 @@ def main() -> None:
             "a sophisticated contemporary designer saree on a luxury rooftop at golden hour",
             "a tasteful modern South Indian couture look in a cinematic studio portrait",
         ]
-        look = random.choice(looks)
+        look = looks[(run_number - 1) % len(looks)]
+        image_path = folder / "ai_generated.png"
+        image_path.unlink(missing_ok=True)  # Never reuse a previous run's portrait.
         prompt = (
             f"Create a high-quality, photorealistic AI fan-art fashion portrait depicting Malayalam film actress {actress}. "
             f"Make the subject recognizably resemble the named adult public figure, with a respectful, flattering likeness. "
@@ -70,13 +70,14 @@ def main() -> None:
             "natural makeup, realistic skin texture, premium jewellery, cinematic soft lighting and shallow depth of field. "
             "No nudity, no lingerie, no sexualized pose, no misleading endorsement, no brand logos, no text or watermark. "
             "One person, one standalone portrait, vertical composition, no collage, no panels. "
-            f"Additional creative direction: {direction}. This is unofficial AI-generated fan art, not a real photograph."
+            f"Additional creative direction: {direction}. This is unofficial AI-generated fan art, not a real photograph. "
+            f"Variation seed {run_number * 1000 + index}; create a fresh, distinct composition."
         )
         url = f"{API_BASE}/image/{quote(prompt, safe='')}"
         response = requests.get(
             url,
             headers={"Authorization": f"Bearer {key}"},
-            params={"model": MODEL, "width": 1024, "height": 1536, "nologo": "true"},
+            params={"model": MODEL, "width": 1024, "height": 1536, "nologo": "true", "seed": run_number * 1000 + index},
             timeout=240,
         )
         if not response.ok:
@@ -86,7 +87,6 @@ def main() -> None:
             )
         if not response.headers.get("content-type", "").lower().startswith("image/"):
             raise SystemExit("Pollinations returned a non-image response; check model access and API key.")
-        image_path = folder / "ai_generated.png"
         image_path.write_bytes(response.content)
         if len(response.content) < 30_000:
             raise SystemExit(f"Generated image for Reel {index:02d} is unexpectedly small.")
