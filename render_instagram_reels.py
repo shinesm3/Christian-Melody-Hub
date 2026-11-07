@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render 30-second vertical review Reels from owner-supplied/licensed media.
+"""Render 30-second, music-only vertical Reels from supplied/licensed media.
 
-Place 1+ video or image files in instagram_assets/reel_01/, reel_02/, etc.
-Optional narration is generated from each JSON brief with Edge TTS. The script
-does not fetch media, use celebrity likenesses, or publish to Instagram.
+Place video or image files in instagram_assets/reel_01/, reel_02/, etc., and
+licensed/original soundtrack MP3s in instagram_assets/music/. This script does
+not generate narration, use celebrity likenesses, or publish to Instagram.
 """
 from __future__ import annotations
 import json
