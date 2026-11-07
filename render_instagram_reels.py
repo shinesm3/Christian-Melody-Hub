@@ -102,11 +102,19 @@ def render_one(index: int, brief: dict) -> bool:
             inputs += ["-loop", "1", "-t", f"{segment:.3f}", "-i", str(path)]
         else:
             inputs += ["-stream_loop", "-1", "-i", str(path)]
-        filters.append(
-            f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
-            f"scale={W}:{H}:force_original_aspect_ratio=increase,"
-            f"crop={W}:{H},fps={FPS},setsar=1,format=yuv420p[v{n}]"
-        )
+        if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}:
+            filters.append(
+                f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
+                f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                f"zoompan=z='min(zoom+0.0005,1.08)':d={int(segment*FPS)}:s={W}x{H}:fps={FPS},"
+                f"setsar=1,format=yuv420p[v{n}]"
+            )
+        else:
+            filters.append(
+                f"[{n}:v]trim=duration={segment:.3f},setpts=PTS-STARTPTS,"
+                f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+                f"crop={W}:{H},fps={FPS},setsar=1,format=yuv420p[v{n}]"
+            )
     concat_in = "".join(f"[v{n}]" for n in range(len(files)))
     filters.append(f"{concat_in}concat=n={len(files)}:v=1:a=0,trim=duration={DURATION},setpts=PTS-STARTPTS[outv]")
     cmd = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
