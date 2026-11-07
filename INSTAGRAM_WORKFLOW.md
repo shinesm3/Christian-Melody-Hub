@@ -75,3 +75,54 @@ The workflow does not search for, download, or attach popular Malayalam/Tamil fi
 - Each candidate includes its chart rank, title, artist and track link, with `CHECK_IN_INSTAGRAM_MUSIC_LIBRARY` and `NOT_LICENSE_VERIFIED` statuses.
 - The workflow never downloads, embeds, or automatically selects a commercial song. Check availability in Instagram's music library and confirm the intended use is permitted before selecting one.
 - If the chart source is unavailable or no language matches are detected, the JSON reports that status instead of inventing recommendations.
+
+
+# Instagram publishing addendum
+
+## Publishing an approved Reel
+
+The separate workflow **Popcorn Mollywood - Publish Approved Instagram Reel** publishes one Reel only when all of these checks pass:
+
+- The selected date/number has an `approvals/YYYY-MM-DD/reel_NN.json` record with `decision: APPROVED`.
+- The operator checks the workflow's explicit **Publish confirmation** box.
+- The selected source review run still has its private review artifact (review artifacts expire after 7 days).
+- The artifact contains exactly one matching MP4 and its matching JSON caption brief.
+- The video passes 1080x1920 H.264/AAC and duration validation.
+- No `published/YYYY-MM-DD/reel_NN.json` record already exists.
+
+The workflow uploads the video to Cloudinary, waits for Instagram processing to finish, then publishes the Reel. It records the Instagram media ID in `published/` to block a second publication attempt for the same Reel.
+
+## Additional GitHub Actions secrets required
+
+The Instagram credentials already configured are:
+
+- `INSTAGRAM_ACCESS_TOKEN`
+- `INSTAGRAM_USER_ID`
+
+Before publishing can run, add these Cloudinary secrets in **Settings → Secrets and variables → Actions**:
+
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+
+Cloudinary is used as public HTTPS video hosting because Instagram must fetch the MP4 from a publicly reachable URL; GitHub Actions artifacts are private. Keep the Cloudinary API secret in GitHub Actions secrets only.
+
+Cloudinary account setup: create an account, open the Console/API Keys page, and copy the cloud name, API key and API secret into the three repository secrets above. Do not paste them into chat or commit them to the repository.
+
+## Running the publisher
+
+1. Run **Actions → Popcorn Mollywood - Instagram Review Queue** and note its run ID and run number from the run page/URL and Actions list.
+2. Download and watch the review artifact. Confirm the correct MP4 and caption.
+3. Run **Actions → Popcorn Mollywood - Reel Approval**, select the date and Reel number, and choose **APPROVED**.
+4. Run **Actions → Popcorn Mollywood - Publish Approved Instagram Reel**.
+5. Enter the same date and Reel number, plus the source review run ID and run number.
+6. Check **I have watched this Reel and approve publishing it to Instagram**, then run the workflow.
+
+The source review artifact must still be available (7-day retention). The publisher does not publish automatically after approval; it requires this separate, explicit publish confirmation. The existing YouTube workflow is unchanged.
+
+## API and rights notes
+
+- This publisher uses the Instagram Login token and `graph.instagram.com` API host. It does not use the Facebook Login `graph.facebook.com` token flow.
+- Only publish footage, narration and music you own or are licensed to use on Instagram.
+- Instagram token validity and refresh requirements are controlled by Meta. Refresh/replace the token in GitHub Actions secrets if Meta reports it expired or invalid.
+- A successful workflow run records the Instagram media ID. If a request times out after Instagram may have published, check the account before retrying to avoid duplicates.
