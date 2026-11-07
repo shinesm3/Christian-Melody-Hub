@@ -189,10 +189,12 @@ def main() -> None:
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
     caption = str(brief.get("caption_ml", "")).strip()
     if str(brief.get("media_type", "")).startswith("AI_GENERATED"):
-        caption = (caption + "\n\nAI-generated fictional character; not a real person or endorsement.").strip()
+        caption = (caption + "\n\nAI-generated fictional character.").strip()
     hashtags = brief.get("hashtags", [])
     if isinstance(hashtags, list):
         caption = (caption + "\n\n" + " ".join(str(tag) for tag in hashtags)).strip()
+    if str(brief.get("media_type", "")).startswith("AI_GENERATED") and "#AIGenerated" not in caption:
+        caption = (caption + " #AIGenerated").strip()
     if not caption:
         raise SystemExit("Caption is empty; refusing to publish.")
 
