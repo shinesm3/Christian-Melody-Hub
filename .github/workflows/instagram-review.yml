@@ -96,6 +96,10 @@ jobs:
             exit 0
           fi
           git commit -m "Record successful Popcorn Mollywood Instagram publication"
+          # Rendering leaves temporary/untracked files in the workspace.
+          # The runner is disposable, so clean them before rebasing the publication commit.
+          git reset --hard HEAD
+          git clean -fd
           for i in 1 2 3; do
             if git pull --rebase origin main && git push origin main; then
               echo "Publication record saved."
