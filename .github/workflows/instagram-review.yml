@@ -2,7 +2,7 @@ name: Popcorn Mollywood - Instagram Review Queue
 
 on:
   schedule:
-    - cron: "15 2 * * *" # Daily preparation; nothing is published
+    - cron: "0 */2 * * *" # Every two hours; preparation only, never publishes
   workflow_dispatch:
     inputs:
       batch_size:
@@ -63,7 +63,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          REVIEW_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
+          # Scheduled runs create one review package every two hours.
+          # Manual runs retain the selected batch size.
+          REVIEW_BATCH_SIZE: ${{ github.event_name == 'schedule' && '1' || inputs.batch_size || '4' }}
         run: python instagram_review.py prepare
 
       - name: Render 30-second vertical Reels from supplied media (if available)
@@ -75,10 +77,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add daily_scripts/
           if ! git diff --cached --quiet; then
-            git commit -m "Add daily Popcorn Mollywood Reel scripts and music trends"
+            git commit -m "Add Popcorn Mollywood Reel review package"
             git push
           else
-            echo "No new daily scripts to commit."
+            echo "No new dated script changes to commit."
           fi
 
       - name: Upload private review package
