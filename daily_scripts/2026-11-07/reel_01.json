@@ -1,20 +1,24 @@
 {
-  "title_ml": "ശൈലി, കരുത്ത്, കേരളം",
-  "title_en": "Style, Strength, Kerala",
-  "narration_ml": "ഇതൊരു പുതിയ കാലം. എന്റെ ലോകം, എന്റെ നിയമങ്ങൾ. ഓരോ ചുവടിലും ആത്മവിശ്വാസം, ഓരോ നോട്ടത്തിലും കരുത്ത്. കേരളത്തിന്റെ സൗന്ദര്യം എന്റെ ശൈലിയിൽ തിളങ്ങുന്നു.",
-  "caption_ml": "ശക്തിയുടെയും ശൈലിയുടെയും പുതിയ അധ്യായം! 💫",
+  "title_ml": "കേരള ഗ്ലാമർ: പുതിയ ഭാവം",
+  "title_en": "Kerala Glamour: A New Horizon",
+  "narration_ml": [
+    "കേരളത്തിന്റെ പാരമ്പര്യവും ആധുനികതയും ഇവിടെ ഒന്നിക്കുന്നു.",
+    "ഓരോ ചുവടിലും ആത്മവിശ്വാസം, ഓരോ നോട്ടത്തിലും സൗന്ദര്യം.",
+    "നിങ്ങളുടെ വ്യക്തിത്വം, നിങ്ങളുടെ ശൈലി."
+  ],
+  "caption_ml": "നമ്മുടെ തനിമ, പുത്തൻ ശൈലിയിൽ. കേരള ഫാഷന്റെ തിളക്കം!",
   "hashtags": [
     "#KeralaFashion",
-    "#EmpoweredWoman",
-    "#MalayaliStyle",
-    "#ContemporaryGlamour",
-    "#MyStyleMyStrength",
-    "#FashionKerala",
-    "#ShineBright",
-    "#आत्मविश्वास"
+    "#MalayaliGlamour",
+    "#ContemporaryKerala",
+    "#EthnicChic",
+    "#IndianFashion",
+    "#FashionEditorial",
+    "#ConfidentWoman",
+    "#StyleStatement"
   ],
-  "visual_prompt": "A captivating, fictional adult Malayali woman, aged 28, exuding confidence and grace. She wears an elegant, contemporary Kerala-inspired couture gown: a flowing, structured off-white fabric with subtle gold thread embroidery resembling traditional kasavu patterns, featuring modern architectural draping and a high slit. Her hair is styled in a sleek, sophisticated low bun, and her makeup is refined with a subtle smokey eye and nude lips, enhancing her natural radiance. She performs a confident, powerful runway walk on a minimalist, dimly lit studio set with a polished dark floor. Dramatic cinematic studio lighting highlights her silhouette and the intricate details of her outfit, creating sharp contrasts and alluring shadows. Soft spotlights follow her every move. She pauses briefly, making direct, empowered eye contact with the camera before continuing her graceful walk. The overall aesthetic is a tasteful, high-fashion glamour editorial, emphasizing her strength and modern style. Shot in 9:16 vertical aspect ratio, 1080x1920 resolution, ultra high definition.",
-  "audio_direction": "Original, uplifting cinematic instrumental track. Features modern orchestral elements blended with subtle, modernized South Indian percussive rhythms (e.g., very light chenda or mridangam samples in the background) and a confident, soaring synth melody. No vocals, no lyrics, no sound effects of dialogue or real-world speech. The music should build in intensity and grandeur, reflecting empowerment and sophisticated style.",
+  "visual_prompt": "A 9:16 (1080x1920) vertical video. A clearly fictional adult Malayali woman, aged 28-32, radiating confidence and grace. She wears an elegant, contemporary Kerala-inspired fashion look: a bespoke outfit crafted from luxurious handloom fabric, possibly an off-white or cream-colored modern silhouette like a structured gown with delicate gold Kasavu embroidery reimagined into an artistic pattern, or a sophisticated crop top and high-waisted palazzo set. Her makeup is refined and natural, enhancing her features, with her dark hair styled sleekly, perhaps in a sophisticated low bun adorned with a single delicate jasmine sprig or a sculpted side-part. She sports minimal yet impactful gold jewelry, like small heritage-inspired earrings and a statement ring. The woman executes a confident, flowing runway walk on a minimalist studio set. The lighting is cinematic and artful, featuring soft, dramatic highlights and shadows, with warm golden backlighting emphasizing her silhouette and tasteful key lighting on her face, creating a high-fashion editorial aesthetic. The background is a clean, contemporary design, perhaps a gradient of deep emerald green fading to a soft ivory, or a subtly textured wall inspired by modern Kerala architecture. The camera smoothly tracks her movement, capturing moments of her poised, direct gaze and full-body shots emphasizing the fluid motion of her garment.",
+  "audio_direction": "Original, licensed instrumental track. A sophisticated, upbeat electronic music piece infused with subtle contemporary Indian classical elements (e.g., light percussive tabla patterns, a melodic flute motif) blended with a modern synth arrangement. No vocals, no direct references to film songs, and no celebrity voices. The tempo is confident and rhythmic, perfectly complementing a graceful runway walk. It should feature a clean, engaging intro, a slight build in intensity, and an elegant fade-out.",
   "character_disclosure": "Fictional adult character. Not a real actress and not an endorsement.",
   "status": "PENDING_REVIEW",
   "video_file": "reel_01.mp4"
