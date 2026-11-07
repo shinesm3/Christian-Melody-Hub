@@ -77,6 +77,15 @@ The workflow does not search for, download, or attach popular Malayalam/Tamil fi
 - If the chart source is unavailable or no language matches are detected, the JSON reports that status instead of inventing recommendations.
 
 
+
+## Two-hour preparation schedule
+
+- The Instagram review workflow is scheduled with GitHub Actions cron `0 */2 * * *` (UTC), which is every two hours. GitHub may start scheduled jobs a little later than the exact minute.
+- Each scheduled run prepares one review brief and checks music-trend metadata. Manual workflow runs can still prepare a batch of 1–4.
+- **Every Reel remains manual-approval-only.** The scheduled workflow never publishes to Instagram. Publishing still requires an APPROVED record and the separate explicit publish confirmation.
+- The current renderer only creates an MP4 when authorised source media is present in the matching `instagram_assets/reel_NN/` folder. The workflow does not yet automatically source actress footage or generate complete moving-scene video from a text prompt. Without source media, a scheduled run creates the brief and trend metadata but skips the MP4.
+- Original/licensed audio or Malayalam narration is required for a rendered MP4. Commercial film songs are not automatically downloaded or embedded.
+
 # Instagram publishing addendum
 
 ## Publishing an approved Reel
