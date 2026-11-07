@@ -189,7 +189,7 @@ def main() -> None:
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
     caption = str(brief.get("caption_ml", "")).strip()
     if str(brief.get("media_type", "")).startswith("AI_GENERATED"):
-        caption = (caption + "\n\nAI-generated fictional character.").strip()
+        caption = (caption + "\n\n" + str(brief.get("character_disclosure", "AI-generated fan art. Unofficial; not endorsed by or affiliated with the actress."))).strip()
     hashtags = brief.get("hashtags", [])
     if isinstance(hashtags, list):
         caption = (caption + "\n\n" + " ".join(str(tag) for tag in hashtags)).strip()
