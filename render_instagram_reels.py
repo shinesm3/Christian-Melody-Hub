@@ -73,7 +73,8 @@ def render_one(index: int, brief: dict) -> bool:
         ], check=True, capture_output=True, text=True)
         print(f"[ok] Added original/licensed soundtrack: {music.name}")
     else:
-        raise SystemExit("No licensed/original music track found in instagram_assets/music/. Refusing to render or publish a silent/narrated Reel.")
+        silent.replace(output)
+        print("[info] No soundtrack supplied; rendering a silent Reel as requested.")
 
     silent.unlink(missing_ok=True)
     print(f"[ok] Rendered {output} (30s, 1080x1920, 30fps)")
