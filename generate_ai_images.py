@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate one separate AI glamour portrait per Reel using Pollinations."""
+"""Generate one separate AI fan-art portrait of a Malayalam film actress per Reel."""
 from __future__ import annotations
 import json
 import os
@@ -16,6 +16,20 @@ ASSETS = ROOT / "instagram_assets"
 API_BASE = "https://gen.pollinations.ai"
 MODEL = os.getenv("POLLINATIONS_IMAGE_MODEL", "flux")
 
+# Public film actresses; choose one per Reel. Portraits are fan art, not official images.
+ACTRESSES = [
+    "Manju Warrier",
+    "Aishwarya Lekshmi",
+    "Kalyani Priyadarshan",
+    "Mamitha Baiju",
+    "Anaswara Rajan",
+    "Nayanthara",
+    "Parvathy Thiruvothu",
+    "Nazriya Nazim",
+    "Anna Ben",
+    "Keerthy Suresh",
+]
+
 
 def main() -> None:
     key = os.getenv("POLLINATIONS_API_KEY", "").strip()
@@ -30,25 +44,33 @@ def main() -> None:
     if not items:
         raise SystemExit("No Reel briefs found in manifest.")
 
-    # Generate original fictional characters only; do not imitate real actresses.
+    used = set()
     for index, brief in enumerate(items, 1):
+        available = [name for name in ACTRESSES if name not in used] or ACTRESSES
+        actress = random.choice(available)
+        used.add(actress)
+
         folder = ASSETS / f"reel_{index:02d}"
         folder.mkdir(parents=True, exist_ok=True)
         for stale in folder.glob("pixabay_*.mp4"):
             stale.unlink(missing_ok=True)
 
         direction = brief.get("visual_prompt") or brief.get("title_en") or "premium South Indian fashion editorial"
+        looks = [
+            "an elegant Kerala kasavu saree with antique gold jewellery in a heritage courtyard",
+            "a rich jewel-tone silk saree in a softly lit traditional Kerala home",
+            "a sophisticated contemporary designer saree on a luxury rooftop at golden hour",
+            "a tasteful modern South Indian couture look in a cinematic studio portrait",
+        ]
+        look = random.choice(looks)
         prompt = (
-            "Create a photorealistic, tasteful AI fashion portrait of one entirely fictional "
-            "adult South Indian woman aged 25 or older. The character must not resemble, imitate, "
-            "or be identifiable as any real actress, celebrity, influencer, or public figure. "
-            "Elegant confident expression, premium Kerala and South Indian styling, beautiful "
-            "saree or sophisticated contemporary couture, traditional jewellery, natural makeup, "
-            "realistic skin texture, cinematic soft lighting, luxury editorial photography, "
-            "shallow depth of field. Fully clothed, no nudity, no lingerie, no sexualized pose. "
-            "One person, one standalone portrait, vertical composition, no collage, no panels, "
-            "no text, no watermark, no logos. Creative direction: "
-            f"{direction}. The result must be an original fictional character, not a likeness."
+            f"Create a high-quality, photorealistic AI fan-art fashion portrait depicting Malayalam film actress {actress}. "
+            f"Make the subject recognizably resemble the named adult public figure, with a respectful, flattering likeness. "
+            f"Style: {look}. Glamorous but tasteful fashion-editorial styling, fully clothed, elegant confident pose, "
+            "natural makeup, realistic skin texture, premium jewellery, cinematic soft lighting and shallow depth of field. "
+            "No nudity, no lingerie, no sexualized pose, no misleading endorsement, no brand logos, no text or watermark. "
+            "One person, one standalone portrait, vertical composition, no collage, no panels. "
+            f"Additional creative direction: {direction}. This is unofficial AI-generated fan art, not a real photograph."
         )
         url = f"{API_BASE}/image/{quote(prompt, safe='')}"
         response = requests.get(
@@ -70,23 +92,28 @@ def main() -> None:
             raise SystemExit(f"Generated image for Reel {index:02d} is unexpectedly small.")
         with Image.open(image_path) as im:
             im = ImageOps.exif_transpose(im).convert("RGB")
-            # Render pipeline expects one portrait file; normalize to 2:3 source ratio.
             im = ImageOps.fit(im, (1024, 1536), method=Image.Resampling.LANCZOS)
             im.save(image_path, format="PNG", optimize=True)
 
-        brief["media_type"] = "AI_GENERATED_FICTIONAL_CHARACTER"
+        brief["featured_actress"] = actress
+        brief["media_type"] = "AI_GENERATED_FAN_ART"
         brief["image_file"] = image_path.relative_to(ROOT).as_posix()
-        brief["character_disclosure"] = "AI-generated fictional character."
+        brief["character_disclosure"] = f"AI-generated fan art of {actress}. Unofficial; not endorsed by or affiliated with the actress."
+        brief["caption_ml"] = f"{actress} ✨ AI സൃഷ്ടിച്ച ഫാൻ ആർട്ട് പോർട്രെയ്റ്റ്."
+        tags = brief.get("hashtags", [])
+        if not isinstance(tags, list):
+            tags = []
+        brief["hashtags"] = list(dict.fromkeys(tags + ["#AIGenerated", "#FanArt", "#" + actress.replace(" ", "")]))
         (QUEUE / f"reel_{index:02d}.json").write_text(
             json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(f"[ok] Generated one separate fictional AI portrait for Reel {index:02d}.")
+        print(f"[ok] Generated one separate AI fan-art portrait featuring {actress} for Reel {index:02d}.")
 
-    manifest["media_source"] = "Pollinations AI-generated original fictional character portrait"
+    manifest["media_source"] = "Pollinations AI-generated Malayalam actress fan-art portrait"
     manifest["image_generation_model"] = MODEL
     manifest["items"] = items
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[done] Generated {len(items)} separate portrait(s).")
+    print(f"[done] Generated {len(items)} separate actress fan-art portrait(s).")
 
 
 if __name__ == "__main__":
