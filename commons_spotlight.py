@@ -5,8 +5,6 @@ import hashlib, json, re, time
 from pathlib import Path
 from urllib.parse import quote
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 ROOT = Path(__file__).resolve().parent
 QUEUE = ROOT / "review_queue"
@@ -111,9 +109,20 @@ def commons_candidates(name, used):
         "gsrlimit": 40, "prop": "imageinfo", "iiprop": "url|extmetadata",
         "iiurlwidth": 1600, "maxlag": 5,
     }
-    time.sleep(2)  # Be polite to Commons while iterating through actress names.\n    r = SESSION.get(API, params=params, headers=HEADERS, timeout=45)
-    r.raise_for_status()
-    pages = r.json().get("query", {}).get("pages", {})
+    cache = load_cache()
+    cache_key = name.casefold()
+    cached = cache.get(cache_key)
+    if cached:
+        print(f"[cache] Using Commons search metadata for {name}.")
+        pages = cached.get("pages", {})
+    else:
+        r = polite_get(API, params=params)
+        if r is None:
+            raise requests.HTTPError("Wikimedia Commons remained rate-limited after five attempts.")
+        pages = r.json().get("query", {}).get("pages", {})
+        cache[cache_key] = {"cached_at": time.time(), "pages": pages}
+        save_cache(cache)
+
     accepted = []
     for page in pages.values():
         info = (page.get("imageinfo") or [{}])[0]
