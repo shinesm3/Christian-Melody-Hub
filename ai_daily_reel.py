@@ -58,7 +58,7 @@ def generate_images():
         response = requests.post(
             "https://api.openai.com/v1/images/generations",
             headers=headers,
-            json={"model": "gpt-image-2.5-flare", "prompt": prompt, "n": 1,
+            json={"model": "gpt-image-1", "prompt": prompt, "n": 1,
                   "size": "1024x1536", "quality": "medium", "output_format": "jpeg"},
             timeout=300,
         )
