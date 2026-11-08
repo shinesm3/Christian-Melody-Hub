@@ -25,6 +25,7 @@ HEADERS = {
     "User-Agent": "PopcornMollywoodBot/1.1 (https://github.com/shinesm3/popcorn-mollywood)"
 }
 CACHE = ROOT / "commons_search_cache.json"
+ROTATION = ROOT / "actress_rotation.json"
 CACHE_TTL = 24 * 60 * 60
 MIN_PHOTOS = 3
 MAX_ACTRESSES_PER_RUN = 3
@@ -157,7 +158,11 @@ def main():
     QUEUE.mkdir(parents=True, exist_ok=True)
     history = load_history()
     used = set(history["used_photo_hashes"])
-    start = len(history["publications"]) % len(ACTRESSES)
+    try:
+        rotation = json.loads(ROTATION.read_text(encoding="utf-8"))
+        start = int(rotation.get("next_index", 0)) % len(ACTRESSES)
+    except (OSError, ValueError, TypeError):
+        start = len(history["publications"]) % len(ACTRESSES)
     chosen = None
     tried = 0
     for offset in range(len(ACTRESSES)):
@@ -165,6 +170,7 @@ def main():
             break
         name = ACTRESSES[(start + offset) % len(ACTRESSES)]
         tried += 1
+        ROTATION.write_text(json.dumps({"next_index": (start + tried) % len(ACTRESSES)}, indent=2), encoding="utf-8")
         try:
             facts = wiki_facts(name)
             if not facts:
