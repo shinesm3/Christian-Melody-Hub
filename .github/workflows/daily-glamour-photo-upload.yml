@@ -1,8 +1,6 @@
 name: Hourly Mollywood Single Photo Upload
 
 on:
-  schedule:
-    - cron: "0 * * * *" # Every hour at minute 0 (UTC)
   workflow_dispatch:
 
 permissions:
