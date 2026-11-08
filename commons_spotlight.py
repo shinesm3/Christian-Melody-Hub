@@ -5,6 +5,8 @@ import hashlib, json, re, time
 from pathlib import Path
 from urllib.parse import quote
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 ROOT = Path(__file__).resolve().parent
 QUEUE = ROOT / "review_queue"
@@ -21,7 +23,16 @@ ACTRESSES = [
     "Rashmika Mandanna", "Jyothika", "Tamannaah Bhatia",
     "Nivetha Pethuraj", "Priya Bhavani Shankar", "Aishwarya Rajesh",
 ]
-HEADERS = {"User-Agent": "PopcornMollywoodSpotlight/1.0 (Instagram fan page; contact: repository owner)"}
+HEADERS = {"User-Agent": "PopcornMollywoodSpotlight/1.1 (licensed editorial fan-page project; contact: GitHub repository owner)"}
+SESSION = requests.Session()
+RETRY = Retry(
+    total=5, connect=5, read=5, status=5,
+    backoff_factor=3,
+    status_forcelist=(429, 500, 502, 503, 504),
+    allowed_methods=frozenset(["GET"]),
+    respect_retry_after_header=True,
+)
+SESSION.mount("https://", HTTPAdapter(max_retries=RETRY))
 ALLOWED = {"cc0 1.0", "cc by 4.0", "cc by-sa 4.0", "public domain"}
 
 def load_history():
@@ -34,7 +45,7 @@ def load_history():
 
 def wiki_facts(name):
     url = WIKI + quote(name.replace(" ", "_"), safe="")
-    r = requests.get(url, headers=HEADERS, timeout=30)
+    r = SESSION.get(url, headers=HEADERS, timeout=30)
     if r.status_code != 200:
         return None
     data = r.json()
@@ -63,9 +74,9 @@ def commons_candidates(name, used):
         "action": "query", "format": "json", "generator": "search",
         "gsrsearch": f'filetype:bitmap "{name}"', "gsrnamespace": 6,
         "gsrlimit": 40, "prop": "imageinfo", "iiprop": "url|extmetadata",
-        "iiurlwidth": 1600,
+        "iiurlwidth": 1600, "maxlag": 5,
     }
-    r = requests.get(API, params=params, headers=HEADERS, timeout=45)
+    time.sleep(2)  # Be polite to Commons while iterating through actress names.\n    r = SESSION.get(API, params=params, headers=HEADERS, timeout=45)
     r.raise_for_status()
     pages = r.json().get("query", {}).get("pages", {})
     accepted = []
@@ -78,7 +89,7 @@ def commons_candidates(name, used):
         if not lic or not thumb or not page_url:
             continue
         try:
-            img = requests.get(thumb, headers=HEADERS, timeout=45)
+            img = SESSION.get(thumb, headers=HEADERS, timeout=45)
             img.raise_for_status()
         except requests.RequestException:
             continue
@@ -109,14 +120,25 @@ def main():
         if not facts:
             print(f"[skip] No usable Wikipedia summary with three sourced sentences for {name}.")
             continue
-        photos = commons_candidates(name, used)
+        try:
+            photos = commons_candidates(name, used)
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else "unknown"
+            if status == 429:
+                print("[rate-limit] Wikimedia Commons is still rate-limiting after retries. Stopping safely; rerun later.")
+                break
+            print(f"[skip] Commons request failed for {name}: HTTP {status}.")
+            continue
+        except requests.RequestException as exc:
+            print(f"[skip] Commons request failed for {name}: {exc}")
+            continue
         if len(photos) < 3:
             print(f"[skip] Only {len(photos)} new licensed Commons photo(s) for {name}; need at least 3.")
             continue
         chosen = (name, facts, photos)
         break
     if not chosen:
-        raise SystemExit("No actress had three new Commons photos with verified licence and author metadata. Nothing will be published.")
+        raise SystemExit("No eligible actress spotlight was prepared. This can happen when Commons has too few qualifying photos or rate-limits the workflow. Nothing will be published.")
     name, facts, photos = chosen
     photo_records = []
     for i, photo in enumerate(photos, 1):
