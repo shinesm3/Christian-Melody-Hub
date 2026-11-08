@@ -194,8 +194,8 @@ def main() -> None:
         raise SystemExit("Spotlight metadata missing; refusing to publish without photo credits.")
     spotlight = json.loads(spotlight_path.read_text(encoding="utf-8"))
     photos = spotlight.get("photos", [])
-    if len(photos) < 3 or any(not all(p.get(k) for k in ("sha256", "file_page_url", "author", "license")) for p in photos):
-        raise SystemExit("At least 3 Commons photos with complete author/licence data are required.")
+    if len(photos) < 1 or any(not all(p.get(k) for k in ("sha256", "file_page_url", "author", "license")) for p in photos):
+        raise SystemExit("At least 1 Commons photo with complete author/licence data is required.")
     is_pixabay = spotlight.get("media_type") == "PIXABAY_LICENSED_FASHION_SPOTLIGHT"
     heading = "Glamorous Fashion Trends | Fashion Edit" if is_pixabay else f"{spotlight['actress']} | Mollywood Spotlight"
     caption_lines = [heading, ""]
