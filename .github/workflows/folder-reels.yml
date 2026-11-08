@@ -1,8 +1,6 @@
 name: Folder Photo Reels
 
 on:
-  schedule:
-    - cron: "0 12 * * *" # Daily at 17:30 India time
   workflow_dispatch:
     inputs:
       publish:
