@@ -196,12 +196,15 @@ def main() -> None:
     photos = spotlight.get("photos", [])
     if len(photos) < 3 or any(not all(p.get(k) for k in ("sha256", "file_page_url", "author", "license")) for p in photos):
         raise SystemExit("At least 3 Commons photos with complete author/licence data are required.")
-    caption_lines = [f"{spotlight['actress']} | Mollywood Spotlight", ""]
+    is_pixabay = spotlight.get("media_type") == "PIXABAY_LICENSED_FASHION_SPOTLIGHT"
+    heading = "Glamorous Fashion Trends | Fashion Edit" if is_pixabay else f"{spotlight['actress']} | Mollywood Spotlight"
+    caption_lines = [heading, ""]
     caption_lines.extend(f"• {fact}" for fact in spotlight.get("facts", [])[:3])
     caption_lines.extend(["", "Photo credits:"])
     for photo in photos:
-        caption_lines.append(f"Photo: {photo['author']}, {photo['license']}, via Wikimedia Commons: {photo['file_page_url']}")
-    caption_lines.extend(["", "Facts source: " + str(spotlight.get("wikipedia_url", "")), "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
+        source_name = "Pixabay" if is_pixabay else "Wikimedia Commons"
+        caption_lines.append(f"Photo: {photo['author']} via {source_name} ({photo['license']}): {photo['file_page_url']}")
+    caption_lines.extend(["", "Unofficial fashion inspiration edit." if is_pixabay else "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
     caption = "\n".join(caption_lines).strip()
     if not caption:
         raise SystemExit("Caption is empty; refusing to publish.")
