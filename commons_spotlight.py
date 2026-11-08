@@ -119,68 +119,63 @@ def license_info(meta):
     return value, url, author
 
 def commons_candidates(name, used):
-    params = {
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": f'filetype:bitmap "{name}"', "gsrnamespace": 6,
-        "gsrlimit": 40, "prop": "imageinfo", "iiprop": "url|extmetadata",
-        "iiurlwidth": 1600, "maxlag": 5,
-    }
-    cache = load_cache()
-    cache_key = name.casefold()
-    cached = cache.get(cache_key)
-    if cached:
-        print(f"[cache] Using Commons search metadata for {name}.")
-        pages = cached.get("pages", {})
-    else:
-        r = polite_get(API, params=params)
-        if r is None:
-            raise requests.HTTPError("Wikimedia Commons remained rate-limited after five attempts.")
-        pages = r.json().get("query", {}).get("pages", {})
-        cache[cache_key] = {"cached_at": time.time(), "pages": pages}
-        save_cache(cache)
+    """Use only the subject's Wikipedia lead image and own Commons category."""
+    wiki = polite_get("https://en.wikipedia.org/w/api.php", params={
+        "action": "query", "prop": "pageimages", "piprop": "name",
+        "titles": name, "redirects": 1, "format": "json",
+    })
+    if wiki is None:
+        return []
+    lead = next(iter(wiki.json().get("query", {}).get("pages", {}).values()), {}).get("pageimage")
+
+    category = polite_get(API, params={
+        "action": "query", "list": "categorymembers",
+        "cmtitle": f"Category:{name}", "cmtype": "file",
+        "cmlimit": 30, "format": "json",
+    })
+    if category is None:
+        return []
+    titles = [f"File:{lead}"] if lead else []
+    titles.extend(item["title"] for item in category.json().get("query", {}).get("categorymembers", []))
+    titles = list(dict.fromkeys(titles))[:40]
+    if not titles:
+        print(f"[skip] No Wikipedia lead image or files in Category:{name}.")
+        return []
+
+    response = polite_get(API, params={
+        "action": "query", "format": "json", "titles": "|".join(titles),
+        "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1600,
+    })
+    if response is None:
+        return []
 
     accepted = []
-    # Never treat the uploader/photographer's name as proof that the image
-    # depicts the actress. Match the subject only against the file title and
-    # descriptive metadata; author/credit fields are deliberately excluded.
-    subject_terms = [part.casefold() for part in re.findall(r"[A-Za-z]+", name) if len(part) > 2]
-    for page in pages.values():
+    for page in response.json().get("query", {}).get("pages", {}).values():
         info = (page.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
         lic = license_info(meta)
-        thumb = info.get("thumburl") or info.get("url")
-        page_url = info.get("descriptionurl")
-        title_text = page.get("title", "")
-        description = re.sub(r"<[^>]+>", " ", (meta.get("ImageDescription", {}).get("value") or ""))
-        object_name = re.sub(r"<[^>]+>", " ", (meta.get("ObjectName", {}).get("value") or ""))
-        subject_text = " ".join((title_text, description, object_name)).casefold()
-        # Require the full first + last name, or the full public name phrase,
-        # in subject metadata. A photographer named Jyothika must not qualify
-        # a photo whose subject is an unrelated child named Elesha.
-        normalized_subject = re.sub(r"[^a-z0-9]+", " ", subject_text).strip()
-        normalized_name = re.sub(r"[^a-z0-9]+", " ", name.casefold()).strip()
-        if not lic or not thumb or not page_url or normalized_name not in normalized_subject:
+        image_url = info.get("thumburl") or info.get("url")
+        original_url = info.get("url", "")
+        page_url = info.get("descriptionurl", "")
+        if not lic or not image_url or not original_url or not page_url:
+            continue
+        if not original_url.lower().split("?", 1)[0].endswith((".jpg", ".jpeg", ".png")):
             continue
         try:
-            img = polite_get(thumb)
-            if img is None:
+            image = polite_get(image_url)
+            if image is None or len(image.content) < 12000:
                 continue
         except requests.RequestException:
             continue
-        content = img.content
-        if len(content) < 12000:
-            continue
-        digest = hashlib.sha256(content).hexdigest()
+        digest = hashlib.sha256(image.content).hexdigest()
         if digest in used:
             continue
         accepted.append({
-            "bytes": content, "sha256": digest, "file_page_url": page_url,
+            "bytes": image.content, "sha256": digest, "file_page_url": page_url,
             "author": lic[2], "license": lic[0], "license_url": lic[1],
-            "title": title_text,
+            "title": page.get("title", ""),
         })
-        if len(accepted) >= MIN_PHOTOS:
-            break
-    return accepted
+    return accepted[:3]
 
 def main():
     QUEUE.mkdir(parents=True, exist_ok=True)
