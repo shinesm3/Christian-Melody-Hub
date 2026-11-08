@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a rights-approved glamour photo carousel to Instagram (no music/video).
+"""Publish one rights-approved glamour photo to Instagram (no music/video).
 
 Only files listed in approved_glamour/credits.csv with rights_basis owned,
 written_permission, or licensed are eligible. Publicly downloaded/unverified
@@ -18,7 +18,7 @@ HISTORY = ROOT / "glamour_published.json"
 EXTS = {".jpg", ".jpeg", ".png"}
 BASE = os.getenv("INSTAGRAM_GRAPH_BASE", "https://graph.facebook.com").rstrip("/")
 VERSION = os.getenv("INSTAGRAM_GRAPH_VERSION", "v25.0")
-MAX_ITEMS = 10
+MAX_ITEMS = 1
 
 def required(name):
     value = os.getenv(name, "").strip()
@@ -67,7 +67,7 @@ def eligible_photos(history):
                                 "basis": basis, "reference": reference, "sha256": sha})
     # Shuffle to vary the feed, while avoiding repeated photo content.
     random.shuffle(records)
-    return records[:MAX_ITEMS]
+    return records[:1]
 
 def cloudinary_upload(path):
     cloud = required("CLOUDINARY_CLOUD_NAME")
@@ -90,45 +90,35 @@ def graph_post(endpoint, data):
         raise SystemExit(f"Instagram API error (HTTP {r.status_code}): {body.get('error', {}).get('message', body)}")
     return body
 
-def publish_carousel(items):
+def publish_single_photo(item):
     user, token = required("INSTAGRAM_USER_ID"), required("INSTAGRAM_ACCESS_TOKEN")
-    children = []
-    for i, item in enumerate(items, 1):
-        image_url = cloudinary_upload(item["path"])
-        child = graph_post(f"{user}/media", {
-            "image_url": image_url,
-            "is_carousel_item": "true",
-            "access_token": token,
-        })
-        children.append(child["id"])
-        print(f"[ok] Created carousel image {i}/{len(items)}")
+    image_url = cloudinary_upload(item["path"])
     caption = (
         "Popcorn Mollywood | Glamour & Fashion Edit ✨\n\n"
-        "Photo credits and source details are maintained by the page.\n\n"
+        f"Photo credit: {item[\"credit\"]}\n\n"
         + " ".join(f"#{tag}" for tag in [
             "PopcornMollywood", "MalayalamCinema", "Mollywood",
-            "MalayalamActress", "SouthIndianFashion", "GlamourPhotography"
+            "Nayanthara", "SouthIndianFashion", "GlamourPhotography"
         ])
     )
-    parent = graph_post(f"{user}/media", {
-        "media_type": "CAROUSEL",
-        "children": ",".join(children),
+    container = graph_post(f"{user}/media", {
+        "image_url": image_url,
         "caption": caption,
         "access_token": token,
     })
-    container_id = parent["id"]
+    container_id = container["id"]
     deadline = time.time() + 600
     while time.time() < deadline:
         r = requests.get(f"{BASE}/{VERSION}/{container_id}",
                          params={"fields": "status_code,status", "access_token": token}, timeout=30)
         state = r.json()
         if not r.ok or state.get("status_code") in {"ERROR", "EXPIRED"}:
-            raise SystemExit(f"Instagram carousel processing failed: {state}")
+            raise SystemExit(f"Instagram photo processing failed: {state}")
         if state.get("status_code") == "FINISHED":
             break
         time.sleep(10)
     else:
-        raise SystemExit("Timed out waiting for Instagram carousel processing.")
+        raise SystemExit("Timed out waiting for Instagram photo processing.")
     result = graph_post(f"{user}/media_publish", {
         "creation_id": container_id, "access_token": token,
     })
@@ -137,23 +127,20 @@ def publish_carousel(items):
 def main():
     history = load_history()
     items = eligible_photos(history)
-    if len(items) < 2:
-        raise SystemExit(
-            f"Only {len(items)} unused rights-approved images found. "
-            "Instagram carousel needs at least 2; add approved photos and complete credits.csv."
-        )
-    media_id, caption = publish_carousel(items)
-    history.setdefault("used", []).extend(x["sha256"] for x in items)
+    if not items:
+        raise SystemExit("No unused rights-approved photos found. Add approved photos and complete credits.csv; nothing was published.")
+    item = items[0]
+    media_id, caption = publish_single_photo(item)
+    history.setdefault("used", []).append(item["sha256"])
     history.setdefault("posts", []).append({
         "instagram_media_id": media_id,
         "published_at": datetime.now(timezone.utc).isoformat(),
-        "photos": [{"filename": x["filename"], "credit": x["credit"],
-                    "rights_basis": x["basis"], "rights_reference": x["reference"]}
-                   for x in items],
+        "photos": [{"filename": item["filename"], "credit": item["credit"],
+                    "rights_basis": item["basis"], "rights_reference": item["reference"]}],
         "caption": caption,
     })
     HISTORY.write_text(json.dumps(history, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"SUCCESS: published photo-only Instagram carousel with {len(items)} images. Media ID: {media_id}")
+    print(f"SUCCESS: published one photo-only Instagram post. Media ID: {media_id}")
 
 if __name__ == "__main__":
     main()
