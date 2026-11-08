@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       image_limit:
-        description: "Maximum images to fetch (5–50)"
+        description: "Maximum images to collect (10–100)"
         required: true
-        default: "20"
+        default: "100"
   schedule:
     - cron: "30 5 * * 1" # Weekly Monday 11:00 IST
 
@@ -16,19 +16,19 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependency
-        run: pip install requests
-      - name: Fetch public image results
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4
+      - name: Collect public gallery images for review
         env:
-          IMAGE_LIMIT: ${{ inputs.image_limit || '20' }}
+          IMAGE_LIMIT: ${{ inputs.image_limit || '100' }}
         run: python fetch_public_malayalam_images.py
-      - name: Upload images and source metadata for review
+      - name: Upload image collection and source metadata
         uses: actions/upload-artifact@v4
         with:
           name: malayalam-public-image-review-${{ github.run_number }}
