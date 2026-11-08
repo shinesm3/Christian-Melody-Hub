@@ -23,16 +23,51 @@ ACTRESSES = [
     "Rashmika Mandanna", "Jyothika", "Tamannaah Bhatia",
     "Nivetha Pethuraj", "Priya Bhavani Shankar", "Aishwarya Rajesh",
 ]
-HEADERS = {"User-Agent": "PopcornMollywoodSpotlight/1.1 (licensed editorial fan-page project; contact: GitHub repository owner)"}
-SESSION = requests.Session()
-RETRY = Retry(
-    total=5, connect=5, read=5, status=5,
-    backoff_factor=3,
-    status_forcelist=(429, 500, 502, 503, 504),
-    allowed_methods=frozenset(["GET"]),
-    respect_retry_after_header=True,
-)
-SESSION.mount("https://", HTTPAdapter(max_retries=RETRY))
+HEADERS = {
+    "User-Agent": "PopcornMollywoodBot/1.1 (https://github.com/shinesm3/popcorn-mollywood)"
+}
+CACHE = ROOT / "commons_search_cache.json"
+CACHE_TTL = 24 * 60 * 60
+MIN_PHOTOS = 3
+MAX_ACTRESSES_PER_RUN = 3
+
+def polite_get(url, **kwargs):
+    """GET with an identifying User-Agent, bounded 429 retries and pacing."""
+    for attempt in range(5):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=45, **kwargs)
+        except requests.RequestException:
+            if attempt == 4:
+                raise
+            time.sleep(min(2 ** attempt, 30))
+            continue
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After", "")
+            try:
+                wait = int(retry_after)
+            except (TypeError, ValueError):
+                wait = 10 * (attempt + 1)
+            time.sleep(min(max(wait, 1), 60))
+            continue
+        response.raise_for_status()
+        time.sleep(1.5)
+        return response
+    return None
+
+def load_cache():
+    if not CACHE.exists():
+        return {}
+    try:
+        data = json.loads(CACHE.read_text(encoding="utf-8"))
+        now = time.time()
+        return {key: item for key, item in data.items()
+                if now - float(item.get("cached_at", 0)) < CACHE_TTL}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+def save_cache(cache):
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+
 ALLOWED = {"cc0 1.0", "cc by 4.0", "cc by-sa 4.0", "public domain"}
 
 def load_history():
@@ -45,8 +80,8 @@ def load_history():
 
 def wiki_facts(name):
     url = WIKI + quote(name.replace(" ", "_"), safe="")
-    r = SESSION.get(url, headers=HEADERS, timeout=30)
-    if r.status_code != 200:
+    r = polite_get(url)
+    if r is None:
         return None
     data = r.json()
     extract = re.sub(r"\s+", " ", data.get("extract", "")).strip()
@@ -89,8 +124,9 @@ def commons_candidates(name, used):
         if not lic or not thumb or not page_url:
             continue
         try:
-            img = SESSION.get(thumb, headers=HEADERS, timeout=45)
-            img.raise_for_status()
+            img = polite_get(thumb)
+            if img is None:
+                continue
         except requests.RequestException:
             continue
         content = img.content
@@ -114,31 +150,38 @@ def main():
     used = set(history["used_photo_hashes"])
     start = len(history["publications"]) % len(ACTRESSES)
     chosen = None
+    tried = 0
     for offset in range(len(ACTRESSES)):
+        if tried >= MAX_ACTRESSES_PER_RUN:
+            break
         name = ACTRESSES[(start + offset) % len(ACTRESSES)]
-        facts = wiki_facts(name)
-        if not facts:
-            print(f"[skip] No usable Wikipedia summary with three sourced sentences for {name}.")
-            continue
+        tried += 1
         try:
+            facts = wiki_facts(name)
+            if not facts:
+                print(f"[skip] No usable Wikipedia summary for {name}.")
+                continue
             photos = commons_candidates(name, used)
-        except requests.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else "unknown"
-            if status == 429:
-                print("[rate-limit] Wikimedia Commons is still rate-limiting after retries. Stopping safely; rerun later.")
-                break
-            print(f"[skip] Commons request failed for {name}: HTTP {status}.")
-            continue
+            if len(photos) < MIN_PHOTOS:
+                print(f"[skip] Only {len(photos)} new licensed Commons photo(s) for {name}; need {MIN_PHOTOS}.")
+                continue
+            chosen = (name, facts, photos)
+            break
         except requests.RequestException as exc:
-            print(f"[skip] Commons request failed for {name}: {exc}")
+            print(f"[skip] {name}: {exc}")
+            if isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.status_code == 429:
+                print("[rate-limit] Stopping this run; cached results and retry pacing will help on the next run.")
+                break
             continue
-        if len(photos) < 3:
-            print(f"[skip] Only {len(photos)} new licensed Commons photo(s) for {name}; need at least 3.")
-            continue
-        chosen = (name, facts, photos)
-        break
     if not chosen:
-        raise SystemExit("No eligible actress spotlight was prepared. This can happen when Commons has too few qualifying photos or rate-limits the workflow. Nothing will be published.")
+        print(f"No actress qualified after checking {tried} name(s); nothing will be published.")
+        manifest = {"items": [], "media_source": "Wikimedia Commons licensed photographs",
+                    "review_status": "NO_ELIGIBLE_SPOTLIGHT", "publication_enabled": False}
+        (QUEUE / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        (QUEUE / "no_eligible_spotlight.txt").write_text(
+            "No actress had at least three new photos with accepted licence and author metadata. No Reel was created.\\n",
+            encoding="utf-8")
+        return
     name, facts, photos = chosen
     photo_records = []
     for i, photo in enumerate(photos, 1):
