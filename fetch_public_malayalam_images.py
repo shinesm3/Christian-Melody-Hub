@@ -1,92 +1,128 @@
 #!/usr/bin/env python3
-"""Fetch publicly accessible Malayalam-actress image results from Wikimedia Commons for human review.
+"""Collect public Malayalam actress gallery images for private human review.
 
-This downloader does not decide whether a file is reusable. It saves source and licence
-metadata alongside every image. Do not auto-publish downloaded images without checking
-the file's individual reuse terms and any personality/publicity rights that apply.
+This is a discovery/review tool, not a rights-clearance tool. It does not bypass
+logins, paywalls, CAPTCHAs, robots restrictions, or hotlink protections. Every
+saved image is marked NOT_VERIFIED_FOR_REUSE in the CSV. Do not auto-publish.
 """
 from __future__ import annotations
-import csv, hashlib, json, os, re, time
+import csv, hashlib, os, re, time
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import requests
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "public_image_review" / "malayalam"
 OUT.mkdir(parents=True, exist_ok=True)
-API = "https://commons.wikimedia.org/w/api.php"
-HEADERS = {"User-Agent": "PopcornMollywoodImageReviewBot/1.0 (personal content curation; contact repository owner)"}
-QUERIES = [
-    '"Malayalam actress" glamour',
-    '"Malayalam actress" portrait',
-    '"Malayalam film actress" fashion',
-    '"Kerala actress" portrait',
+LIMIT = max(10, min(int(os.getenv("IMAGE_LIMIT", "100")), 100))
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PopcornMollywoodReviewBot/1.0; +https://github.com/shinesm3/popcorn-mollywood)"}
+SOURCES = [
+    ("Kollywood Zone", "https://www.kollywoodzone.com/boxoffice/category/malayalam-actress/"),
+    ("Filmibeat Malayalam", "https://www.filmibeat.com/photos/malayalam-actress-photos.html"),
+    ("Manorama Online", "https://www.manoramaonline.com/movies/movie-news/2025/10/31/saniya-iyappan-glamorous-photos.html"),
+    ("Onmanorama", "https://www.onmanorama.com/entertainment/entertainment-news/2023/06/19/meera-jasmine-actress-glamorous-photos-social-media.amp.html"),
 ]
-LIMIT = int(os.getenv("IMAGE_LIMIT", "20"))
-LIMIT = max(5, min(LIMIT, 50))
+KEYWORDS = re.compile(r"(actress|malayalam|kerala|glam|photo|photoshoot|fashion|saniya|meera|sam yuktha|sam y uktha|malavika|honey rose|anupama|nazriya|swasika|aishwarya|mamitha|anarkali|nikhila)", re.I)
+SKIP = re.compile(r"(logo|icon|sprite|avatar|placeholder|banner-ad|advertisement)", re.I)
+session = requests.Session()
+session.headers.update(HEADERS)
 
-def safe_name(s):
-    s = re.sub(r"[^A-Za-z0-9._-]+", "_", s).strip("._")
-    return (s[:100] or "image")
+def get(url):
+    try:
+        r = session.get(url, timeout=25)
+        if r.status_code in (401, 403, 429):
+            print(f"[blocked] {r.status_code} {url}")
+            return None
+        r.raise_for_status()
+        return r
+    except Exception as e:
+        print(f"[skip] {url}: {e}")
+        return None
+
+def candidates_from_page(source, page_url, html):
+    soup = BeautifulSoup(html, "html.parser")
+    found = []
+    for img in soup.find_all("img"):
+        alt = img.get("alt", "")
+        src = (img.get("data-src") or img.get("data-lazy-src") or img.get("src") or "").strip()
+        srcset = img.get("data-srcset") or img.get("srcset")
+        if srcset:
+            entries = [x.strip().split()[0] for x in srcset.split(",") if x.strip()]
+            if entries:
+                src = entries[-1]
+        if not src or src.startswith("data:") or SKIP.search(src + " " + alt):
+            continue
+        full = urljoin(page_url, src)
+        if urlparse(full).scheme not in ("http", "https"):
+            continue
+        # Ignore tiny tracking pixels when dimensions are declared.
+        try:
+            w, h = int(img.get("width", 0)), int(img.get("height", 0))
+            if (w and w < 240) or (h and h < 240):
+                continue
+        except ValueError:
+            pass
+        context = " ".join([alt, img.get("title", ""), page_url])
+        if not KEYWORDS.search(context):
+            continue
+        found.append((source, page_url, full, alt))
+    return found
 
 def main():
-    session = requests.Session()
-    session.headers.update(HEADERS)
-    seen, rows = set(), []
-    for query in QUERIES:
+    seen = set()
+    rows = []
+    for source, page_url in SOURCES:
         if len(rows) >= LIMIT:
             break
-        params = {
-            "action": "query", "format": "json", "generator": "search",
-            "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6,
-            "gsrlimit": min(50, LIMIT * 2), "prop": "imageinfo",
-            "iiprop": "url|extmetadata", "iiurlwidth": 1200,
-        }
-        response = session.get(API, params=params, timeout=45)
-        response.raise_for_status()
-        pages = response.json().get("query", {}).get("pages", {})
-        for page in pages.values():
+        resp = get(page_url)
+        if not resp:
+            continue
+        candidates = candidates_from_page(source, resp.url, resp.text)
+        # Also inspect linked gallery/article pages from the same source domain.
+        soup = BeautifulSoup(resp.text, "html.parser")
+        base_host = urlparse(resp.url).netloc
+        links = []
+        for a in soup.find_all("a", href=True):
+            href = urljoin(resp.url, a["href"])
+            if urlparse(href).netloc == base_host and KEYWORDS.search(a.get_text(" ", strip=True) + " " + href):
+                if href not in links and href != resp.url:
+                    links.append(href)
+        for link in links[:12]:
+            if len(candidates) >= LIMIT * 3:
+                break
+            time.sleep(1)
+            linked = get(link)
+            if linked:
+                candidates.extend(candidates_from_page(source, linked.url, linked.text))
+        for src_name, source_page, image_url, alt in candidates:
             if len(rows) >= LIMIT:
                 break
-            info = (page.get("imageinfo") or [{}])[0]
-            url = info.get("thumburl") or info.get("url")
-            if not url or url in seen:
+            if image_url in seen:
                 continue
-            seen.add(url)
-            ext = Path(urlparse(url).path).suffix.lower()
-            if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+            seen.add(image_url)
+            ext = Path(urlparse(image_url).path).suffix.lower()
+            if ext not in (".jpg", ".jpeg", ".png", ".webp"):
                 ext = ".jpg"
-            title = page.get("title", "image").replace("File:", "")
-            digest = hashlib.sha256(url.encode()).hexdigest()[:10]
-            filename = f"{len(rows)+1:03d}_{safe_name(Path(title).stem)}_{digest}{ext}"
-            target = OUT / filename
-            try:
-                img = session.get(url, timeout=90)
-                img.raise_for_status()
-                if len(img.content) < 10_000:
-                    continue
-                target.write_bytes(img.content)
-            except Exception as exc:
-                print(f"[skip] Download failed for {title}: {exc}")
+            digest = hashlib.sha256(image_url.encode()).hexdigest()[:10]
+            filename = f"{len(rows)+1:03d}_{src_name.lower().replace(' ','_')}_{digest}{ext}"
+            img = get(image_url)
+            if not img or not img.headers.get("Content-Type", "").lower().startswith("image/"):
                 continue
-            meta = info.get("extmetadata", {})
-            def val(key):
-                return re.sub(r"<[^>]+>", "", str(meta.get(key, {}).get("value", ""))).strip()
+            if len(img.content) < 12_000:
+                continue
+            (OUT / filename).write_bytes(img.content)
             rows.append({
                 "filename": filename,
-                "commons_title": page.get("title", ""),
-                "description": val("ImageDescription"),
-                "artist": val("Artist"),
-                "credit": val("Credit"),
-                "license_short_name": val("LicenseShortName"),
-                "license_url": val("LicenseUrl"),
-                "usage_terms": val("UsageTerms"),
-                "source_page": "https://commons.wikimedia.org/wiki/" + page.get("title", "").replace(" ", "_"),
-                "download_url": url,
-                "search_query": query,
+                "source_name": src_name,
+                "source_page": source_page,
+                "image_url": image_url,
+                "alt_text": alt,
+                "rights_status": "NOT_VERIFIED_FOR_REUSE",
+                "review_note": "Publicly accessible image only; obtain permission/check licence and personality rights before reposting.",
             })
-            print(f"[ok] {len(rows)}/{LIMIT}: {filename}")
-            time.sleep(0.25)
+            print(f"[saved] {len(rows)}/{LIMIT} {filename}")
+            time.sleep(1)
     csv_path = OUT / "image_sources.csv"
     if rows:
         with csv_path.open("w", newline="", encoding="utf-8") as f:
@@ -94,14 +130,15 @@ def main():
             writer.writeheader()
             writer.writerows(rows)
     (OUT / "README.txt").write_text(
-        "Downloaded public Wikimedia Commons search results for human review.\n"
-        "Search relevance and identity are not guaranteed. Review each image and its source page.\n"
-        "This workflow does not verify permission for Instagram reuse and does not publish images.\n",
+        "Images gathered from public gallery/article pages for private review only.\n"
+        "This tool does not verify copyright, licence, consent, or personality/publicity rights.\n"
+        "Do not repost or publish unless you have confirmed permission or a suitable licence.\n"
+        "The tool does not bypass logins, paywalls, CAPTCHAs, robots restrictions, or hotlink protections.\n",
         encoding="utf-8"
     )
-    print(f"COMPLETE: downloaded {len(rows)} images to {OUT}")
+    print(f"COMPLETE: {len(rows)} images saved. Requested limit: {LIMIT}.")
     if not rows:
-        raise SystemExit("No image results were downloaded.")
+        raise SystemExit("No images were collected. Some sites may block automated requests.")
 
 if __name__ == "__main__":
     main()
