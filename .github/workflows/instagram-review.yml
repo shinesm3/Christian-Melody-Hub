@@ -3,11 +3,6 @@ name: Popcorn Mollywood - Malayalam and Tamil Actress Spotlights
 on:
   workflow_dispatch:
     inputs:
-      publish:
-        description: "Publish the generated Reel to Instagram (public post)"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
@@ -85,7 +80,7 @@ jobs:
           retention-days: 7
 
       - name: Publish Reel to Instagram
-        if: ${{ steps.discover.outputs.has_reel == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        if: ${{ false }}
         env:
           AUTO_PUBLISH: "true"
           REEL_NUMBER: "01"
