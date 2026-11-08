@@ -165,7 +165,7 @@ def commons_candidates(name, used):
             "author": lic[2], "license": lic[0], "license_url": lic[1],
             "title": page.get("title", ""),
         })
-        if len(accepted) == 5:
+        if len(accepted) >= MIN_PHOTOS:
             break
     return accepted
 
