@@ -54,6 +54,16 @@ jobs:
       - name: Check music chart metadata
         run: python music_trends.py
 
+      - name: Restore Wikimedia search cache and actress rotation
+        uses: actions/cache@v4
+        with:
+          path: |
+            commons_search_cache.json
+            actress_rotation.json
+          key: commons-cache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            commons-cache-${{ runner.os }}-
+
       - name: Find licensed Malayalam or Tamil actress photos from Wikimedia Commons
         id: discover
         run: |
