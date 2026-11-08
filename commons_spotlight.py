@@ -98,8 +98,8 @@ def wiki_facts(name):
     if summary is None:
         return None
     data = summary.json()
-    extract = re.sub(r"\\s+", " ", data.get("extract", "")).strip()
-    sentences = re.split(r"(?<=[.!?])\\s+", extract)
+    extract = re.sub(r"\s+", " ", data.get("extract", "")).strip()
+    sentences = re.split(r"(?<=[.!?])\s+", extract)
     facts = [sentence.strip() for sentence in sentences if len(sentence.strip()) > 25][:3]
     if len(facts) < 2:
         return None
