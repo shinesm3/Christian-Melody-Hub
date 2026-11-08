@@ -54,8 +54,10 @@ jobs:
       - name: Check music chart metadata
         run: python music_trends.py
 
-      - name: Find next actress and prepare licensed Commons spotlight
-        run: python commons_spotlight.py
+      - name: Find popular licensed glamour photos from Pixabay
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python pixabay_glamour_images.py
 
       - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
@@ -69,7 +71,7 @@ jobs:
           retention-days: 7
 
       - name: Publish Reel to Instagram
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        if: ${{ github.event_name == 'schedule' || inputs.publish == true }}
         env:
           AUTO_PUBLISH: "true"
           REEL_NUMBER: "01"
@@ -86,7 +88,7 @@ jobs:
 
       - name: Save publication record after successful Instagram publish
         continue-on-error: true
-        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+        if: ${{ success() && (github.event_name == 'schedule' || inputs.publish == true) }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
