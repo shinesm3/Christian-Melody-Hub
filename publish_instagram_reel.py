@@ -201,9 +201,16 @@ def main() -> None:
     caption_lines = [heading, ""]
     caption_lines.extend(f"• {fact}" for fact in spotlight.get("facts", [])[:3])
     caption_lines.extend(["", "Photo credits:"])
+    seen_credits = set()
     for photo in photos:
         source_name = "Pixabay" if is_pixabay else "Wikimedia Commons"
+        credit_key = (photo.get("author", ""), photo.get("license", ""), photo.get("file_page_url", ""))
+        if credit_key in seen_credits:
+            continue
+        seen_credits.add(credit_key)
         caption_lines.append(f"Photo: {photo['author']} via {source_name} ({photo['license']}): {photo['file_page_url']}")
+    if any("CC BY-SA" in str(photo.get("license", "")).upper() for photo in photos):
+        caption_lines.append("Licensed under CC BY-SA 4.0; see each source link for the applicable licence.")
     caption_lines.extend(["", "Unofficial fashion inspiration edit." if is_pixabay else "Unofficial fan page.", "", " ".join(spotlight.get("hashtags", []))])
     caption = "\n".join(caption_lines).strip()
     if not caption:
