@@ -1,0 +1,82 @@
+name: Folder Photo Reels
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # Daily at 17:30 India time
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish this manual run (true only after reviewing the photos)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram-reel
+  cancel-in-progress: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install requests Pillow
+
+      - name: Create and optionally publish Reel
+        env:
+          PUBLISH: ${{ github.event_name == 'schedule' && 'true' || inputs.publish || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_GRAPH_BASE: https://graph.facebook.com
+          INSTAGRAM_GRAPH_VERSION: v25.0
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: python folder_reels.py
+
+      - name: Upload generated Reel for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: folder-reel-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            out.mp4
+            caption.txt
+            reel_01.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Commit publication history after successful publish
+        if: success() && hashFiles('folder_published.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add folder_published.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Record folder Reel publication"
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash origin main && git push origin main && exit 0
+            sleep $((i*5))
+          done
+          echo "Could not push publication history after 5 attempts"
+          exit 1
