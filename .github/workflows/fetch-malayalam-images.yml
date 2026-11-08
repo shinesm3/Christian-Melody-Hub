@@ -1,0 +1,37 @@
+name: Fetch Public Malayalam Image Collection
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_limit:
+        description: "Maximum images to fetch (5–50)"
+        required: true
+        default: "20"
+  schedule:
+    - cron: "30 5 * * 1" # Weekly Monday 11:00 IST
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependency
+        run: pip install requests
+      - name: Fetch public image results
+        env:
+          IMAGE_LIMIT: ${{ inputs.image_limit || '20' }}
+        run: python fetch_public_malayalam_images.py
+      - name: Upload images and source metadata for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: malayalam-public-image-review-${{ github.run_number }}
+          path: public_image_review/malayalam/
+          if-no-files-found: error
+          retention-days: 14
