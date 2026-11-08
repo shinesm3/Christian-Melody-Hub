@@ -1,4 +1,4 @@
-name: Popcorn Mollywood - Malayalam Actress Spotlights
+name: Popcorn Mollywood - Malayalam and Tamil Actress Spotlights
 
 on:
   schedule:
@@ -54,10 +54,8 @@ jobs:
       - name: Check music chart metadata
         run: python music_trends.py
 
-      - name: Find popular licensed glamour photos from Pixabay
-        env:
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python pixabay_glamour_images.py
+      - name: Find licensed Malayalam or Tamil actress photos from Wikimedia Commons
+        run: python commons_spotlight.py
 
       - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
