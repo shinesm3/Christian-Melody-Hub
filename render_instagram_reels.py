@@ -95,8 +95,8 @@ def render_one(index: int, brief: dict) -> bool:
         raise SystemExit("Licensed Commons spotlight metadata is missing; refusing to publish.")
     spotlight = json.loads(spotlight_path.read_text(encoding="utf-8"))
     photos = spotlight.get("photos", [])
-    if len(photos) < 3:
-        raise SystemExit("At least 3 licensed Commons photos are required.")
+    if len(photos) < 1:
+        raise SystemExit("At least 1 licensed Commons photo is required.")
     for photo in photos:
         if not all(photo.get(k) for k in ("file", "sha256", "file_page_url", "author", "license")):
             raise SystemExit("Photo licence/author metadata is incomplete; refusing to render.")
@@ -115,7 +115,11 @@ def render_one(index: int, brief: dict) -> bool:
     fact_font = ImageFont.truetype(font_path, 42)
     small_font = ImageFont.truetype(font_path, 25)
     slides = []
-    for n, photo in enumerate(photos):
+    slide_count = max(3, len(photos), len(spotlight.get("facts", [])))
+    if len(spotlight.get("facts", [])) < 2:
+        raise SystemExit("At least 2 sourced facts are required for a spotlight Reel.")
+    for n in range(slide_count):
+        photo = photos[n % len(photos)]
         source = Image.open(QUEUE / photo["file"]).convert("RGB")
         # Crop to full-screen portrait; no AI edits or face transformations.
         ratio = max(W / source.width, H / source.height)
