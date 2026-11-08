@@ -7,8 +7,8 @@ on:
     inputs:
       publish:
         description: "Publish the generated Reel to Instagram (public post)"
-        required: true
-        default: false
+        required: false
+        default: true
         type: boolean
 
 permissions:
@@ -87,7 +87,7 @@ jobs:
           retention-days: 7
 
       - name: Publish Reel to Instagram
-        if: ${{ steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish == true) }}
+        if: ${{ steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish != false) }}
         env:
           AUTO_PUBLISH: "true"
           REEL_NUMBER: "01"
@@ -104,7 +104,7 @@ jobs:
 
       - name: Save publication record after successful Instagram publish
         continue-on-error: true
-        if: ${{ success() && steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish == true) }}
+        if: ${{ success() && steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish != false) }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
