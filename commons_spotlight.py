@@ -140,13 +140,26 @@ def commons_candidates(name, used):
         save_cache(cache)
 
     accepted = []
+    # Never treat the uploader/photographer's name as proof that the image
+    # depicts the actress. Match the subject only against the file title and
+    # descriptive metadata; author/credit fields are deliberately excluded.
+    subject_terms = [part.casefold() for part in re.findall(r"[A-Za-z]+", name) if len(part) > 2]
     for page in pages.values():
         info = (page.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
         lic = license_info(meta)
         thumb = info.get("thumburl") or info.get("url")
         page_url = info.get("descriptionurl")
-        if not lic or not thumb or not page_url:
+        title_text = page.get("title", "")
+        description = re.sub(r"<[^>]+>", " ", (meta.get("ImageDescription", {}).get("value") or ""))
+        object_name = re.sub(r"<[^>]+>", " ", (meta.get("ObjectName", {}).get("value") or ""))
+        subject_text = " ".join((title_text, description, object_name)).casefold()
+        # Require the full first + last name, or the full public name phrase,
+        # in subject metadata. A photographer named Jyothika must not qualify
+        # a photo whose subject is an unrelated child named Elesha.
+        normalized_subject = re.sub(r"[^a-z0-9]+", " ", subject_text).strip()
+        normalized_name = re.sub(r"[^a-z0-9]+", " ", name.casefold()).strip()
+        if not lic or not thumb or not page_url or normalized_name not in normalized_subject:
             continue
         try:
             img = polite_get(thumb)
@@ -163,7 +176,7 @@ def commons_candidates(name, used):
         accepted.append({
             "bytes": content, "sha256": digest, "file_page_url": page_url,
             "author": lic[2], "license": lic[0], "license_url": lic[1],
-            "title": page.get("title", ""),
+            "title": title_text,
         })
         if len(accepted) >= MIN_PHOTOS:
             break
