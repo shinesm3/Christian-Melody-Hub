@@ -1,8 +1,8 @@
-name: Daily Mollywood Glamour Photo Upload
+name: Hourly Mollywood Single Photo Upload
 
 on:
   schedule:
-    - cron: "0 12 * * *" # Daily at 17:30 IST
+    - cron: "0 * * * *" # Every hour at minute 0 (UTC)
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish-photo-carousel:
+  publish-single-photo:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,7 +25,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install requests
-      - name: Publish approved glamour photos as Instagram carousel (no music)
+      - name: Publish one approved glamour photo (no music or video)
         env:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
@@ -42,6 +42,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add glamour_published.json
           git diff --cached --quiet && exit 0
-          git commit -m "Record glamour photo carousel publication"
+          git commit -m "Record hourly glamour photo publication"
           git pull --rebase --autostash origin main
           git push origin main
