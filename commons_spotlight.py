@@ -27,8 +27,8 @@ HEADERS = {
 CACHE = ROOT / "commons_search_cache.json"
 ROTATION = ROOT / "actress_rotation.json"
 CACHE_TTL = 24 * 60 * 60
-MIN_PHOTOS = 3
-MAX_ACTRESSES_PER_RUN = 3
+MIN_PHOTOS = 1
+MAX_ACTRESSES_PER_RUN = 10
 
 def polite_get(url, **kwargs):
     """GET with an identifying User-Agent, bounded 429 retries and pacing."""
@@ -78,20 +78,35 @@ def load_history():
     return data
 
 def wiki_facts(name):
-    url = WIKI + quote(name.replace(" ", "_"), safe="")
-    r = polite_get(url)
-    if r is None:
+    """Resolve a Wikipedia page by search title, then use its summary."""
+    search_url = "https://en.wikipedia.org/w/api.php"
+    response = polite_get(search_url, params={
+        "action": "query", "list": "search", "srsearch": name,
+        "srlimit": 5, "format": "json",
+    })
+    if response is None:
         return None
-    data = r.json()
-    extract = re.sub(r"\s+", " ", data.get("extract", "")).strip()
-    if len(extract) < 120:
+    hits = response.json().get("query", {}).get("search", [])
+    if not hits:
         return None
-    # Facts are verbatim factual sentences from the Wikipedia summary, not generated.
-    sentences = re.split(r"(?<=[.!?])\s+", extract)
-    facts = [s.strip() for s in sentences if len(s.strip()) > 25][:3]
-    if len(facts) < 3:
+    # Prefer the closest title match; API search ranks the best title first.
+    title = hits[0].get("title")
+    if not title:
         return None
-    return {"facts": facts, "source_url": data.get("content_urls", {}).get("desktop", {}).get("page", url)}
+    url = WIKI + quote(title.replace(" ", "_"), safe="")
+    summary = polite_get(url)
+    if summary is None:
+        return None
+    data = summary.json()
+    extract = re.sub(r"\\s+", " ", data.get("extract", "")).strip()
+    sentences = re.split(r"(?<=[.!?])\\s+", extract)
+    facts = [sentence.strip() for sentence in sentences if len(sentence.strip()) > 25][:3]
+    if len(facts) < 2:
+        return None
+    return {
+        "facts": facts,
+        "source_url": data.get("content_urls", {}).get("desktop", {}).get("page", url),
+    }
 
 def license_info(meta):
     value = (meta.get("LicenseShortName", {}).get("value") or "").strip()
@@ -194,7 +209,7 @@ def main():
                     "review_status": "NO_ELIGIBLE_SPOTLIGHT", "publication_enabled": False}
         (QUEUE / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         (QUEUE / "no_eligible_spotlight.txt").write_text(
-            "No actress had at least three new photos with accepted licence and author metadata. No Reel was created.\\n",
+            "No actress had at least one new photo with accepted licence and author metadata. No Reel was created.\\n",
             encoding="utf-8")
         return
     name, facts, photos = chosen
@@ -224,7 +239,7 @@ def main():
     print(f"[ok] Prepared {name} spotlight with {len(photo_records)} licensed photos.")
     for p in photo_records:
         print(f"[credit] {p['author']} | {p['license']} | {p['file_page_url']}")
-    print("[done] Malayalam/Tamil rotation enabled. Only exact CC0 1.0, CC BY 4.0, CC BY-SA 4.0 or Public domain labels with author and licence URL are accepted. Missing metadata blocks publishing.")
+    print("[done] Malayalam/Tamil rotation enabled. One or more photos and at least two sourced facts are required. Only accepted licences with author and licence URL are used.")
 
 if __name__ == "__main__":
     main()
