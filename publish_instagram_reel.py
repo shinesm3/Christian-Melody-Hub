@@ -158,9 +158,9 @@ def main() -> None:
     if not auto_publish and os.getenv("CONFIRM_PUBLISH", "").lower() != "true":
         raise SystemExit("Safety stop: manual publishing requires explicit confirmation.")
 
-    source_run_number = required("SOURCE_RUN_NUMBER")
+    source_run_number = os.getenv("SOURCE_RUN_NUMBER", os.getenv("SOURCE_RUN_ID", "")).strip()
     if not source_run_number.isdigit():
-        raise SystemExit("SOURCE_RUN_NUMBER must be numeric.")
+        raise SystemExit("SOURCE_RUN_NUMBER or SOURCE_RUN_ID must be numeric.")
     if not auto_publish:
         approval_path = ROOT / "approvals" / reel_date / f"run_{source_run_number}" / f"reel_{reel_number}.json"
         if not approval_path.is_file():
