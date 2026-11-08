@@ -8,7 +8,7 @@ on:
         required: true
         default: "100"
   schedule:
-    - cron: "30 5 * * 1" # Weekly Monday 11:00 IST
+    - cron: "0 * * * *" # Every hour
 
 permissions:
   contents: read
