@@ -218,6 +218,8 @@ def main() -> None:
 
     if len(caption) > 2200:
         raise SystemExit("Caption including required photo credits exceeds Instagram's 2,200-character limit; refusing to publish.")
+    if not any("Photo:" in line for line in caption.splitlines()) and "AI-generated fictional character" not in caption:
+        raise SystemExit("Safety stop: caption must contain photo credits or the fictional-character disclosure.")
     validate_mp4(video_path)
     public_video_url = upload_cloudinary(video_path)
     media_id = publish(public_video_url, caption)
