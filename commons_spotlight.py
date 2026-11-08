@@ -150,6 +150,15 @@ def commons_candidates(name, used):
         return []
 
     accepted = []
+    seen_titles = set()
+    seen_hashes = set()
+
+    def normalized_photo_title(title):
+        title = re.sub(r"\.(jpg|jpeg|png)$", "", title.rsplit(":", 1)[-1], flags=re.I)
+        title = title.replace("_", " ").casefold()
+        title = re.sub(r"\s*\(?\s*(cropped|crop|edit|edited)\s*\)?", "", title)
+        return re.sub(r"[^a-z0-9]+", " ", title).strip()
+
     for page in response.json().get("query", {}).get("pages", {}).values():
         info = (page.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
@@ -161,6 +170,9 @@ def commons_candidates(name, used):
             continue
         if not original_url.lower().split("?", 1)[0].endswith((".jpg", ".jpeg", ".png")):
             continue
+        title_key = normalized_photo_title(page.get("title", ""))
+        if not title_key or title_key in seen_titles:
+            continue
         try:
             image = polite_get(image_url)
             if image is None or len(image.content) < 12000:
@@ -168,8 +180,10 @@ def commons_candidates(name, used):
         except requests.RequestException:
             continue
         digest = hashlib.sha256(image.content).hexdigest()
-        if digest in used:
+        if digest in used or digest in seen_hashes:
             continue
+        seen_titles.add(title_key)
+        seen_hashes.add(digest)
         accepted.append({
             "bytes": image.content, "sha256": digest, "file_page_url": page_url,
             "author": lic[2], "license": lic[0], "license_url": lic[1],
