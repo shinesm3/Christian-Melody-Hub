@@ -55,7 +55,15 @@ jobs:
         run: python music_trends.py
 
       - name: Find licensed Malayalam or Tamil actress photos from Wikimedia Commons
-        run: python commons_spotlight.py
+        id: discover
+        run: |
+          rm -f review_queue/spotlight.json review_queue/reel_01.json review_queue/no_eligible_spotlight.txt
+          python commons_spotlight.py
+          if [ -f review_queue/spotlight.json ]; then
+            echo "has_reel=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_reel=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Render one 30-second vertical Reel
         run: python render_instagram_reels.py
@@ -69,7 +77,7 @@ jobs:
           retention-days: 7
 
       - name: Publish Reel to Instagram
-        if: ${{ github.event_name == 'schedule' || inputs.publish == true }}
+        if: ${{ steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish == true) }}
         env:
           AUTO_PUBLISH: "true"
           REEL_NUMBER: "01"
@@ -86,7 +94,7 @@ jobs:
 
       - name: Save publication record after successful Instagram publish
         continue-on-error: true
-        if: ${{ success() && (github.event_name == 'schedule' || inputs.publish == true) }}
+        if: ${{ success() && steps.discover.outputs.has_reel == 'true' && (github.event_name == 'schedule' || inputs.publish == true) }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
