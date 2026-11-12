@@ -1,0 +1,32 @@
+name: Christian Melody Hub - Unlisted test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: christian-melody-hub-test
+  cancel-in-progress: false
+jobs:
+  generate-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg and Malayalam fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - name: Install dependencies
+        run: pip install -r christian-melody/requirements.txt
+      - name: Generate one original song and upload Unlisted
+        env:
+          GEMINI_API_KEY: ${{ secrets.CMH_GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.CMH_ELEVENLABS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.CMH_YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.CMH_YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.CMH_YT_REFRESH_TOKEN }}
+          YT_CHANNEL_ID: ${{ vars.CMH_YT_CHANNEL_ID }}
+        run: python christian-melody/bot.py
