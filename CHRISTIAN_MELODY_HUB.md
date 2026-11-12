@@ -29,3 +29,15 @@ The current GitHub Actions runner is CPU-only and the repository does not contai
 3. Render a 16:9 lyric video and thumbnail from the approved master.
 4. Add separate GitHub Actions secrets/variables prefixed `CHM_`; never reuse Popcorn Mollywood's YouTube refresh token without a fresh channel identity check.
 5. Run a manual upload with privacy fixed to `unlisted`, then review it in YouTube Studio.
+
+
+## Candidate singing model selected for the first pilot
+
+Use the official [ACE-Step repository](https://github.com/ace-step/ACE-Step) as the first local-model candidate:
+- The official repository is Apache-2.0 licensed.
+- It supports lyric-conditioned full-song generation and vocal styles.
+- Its published language list includes 19 languages, but Malayalam is not among the listed top-performing languages; the project warns that less-common languages may underperform.
+- Therefore, Malayalam pronunciation and lyric alignment must be listened to and checked by a fluent Malayalam speaker before upload.
+- It requires a local Python environment and benefits substantially from a supported GPU. GitHub-hosted standard runners are not the right place to run this model.
+
+This is a candidate for a local pilot, not a claim that a Malayalam master has already been generated. Official project details: https://github.com/ace-step/ACE-Step
