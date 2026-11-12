@@ -51,7 +51,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
-          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.CMH_YOUTUBE_CHANNEL_ID }}
+          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ACE-Step/Ace-Step-v1.5
           CMH_LANGUAGE: ${{ inputs.language }}
