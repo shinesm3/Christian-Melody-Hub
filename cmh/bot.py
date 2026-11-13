@@ -367,11 +367,11 @@ def build_short(content, lang, output_path):
 def get_youtube():
     required = [
         "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
-        "CMH_YOUTUBE_REFRESH_TOKEN",
+        "CMH_YOUTUBE_REFRESH_TOKEN", "CMH_YOUTUBE_CHANNEL_ID",
     ]
     missing = [name for name in required if not os.getenv(name)]
     if missing:
-        raise RuntimeError("Missing YouTube credentials: " + ", ".join(missing))
+        raise RuntimeError("Missing YouTube credentials/settings: " + ", ".join(missing))
 
     credentials = Credentials(
         None,
@@ -379,11 +379,25 @@ def get_youtube():
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["GOOGLE_OAUTH_CLIENT_ID"],
         client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
-        # Use upload scope only. The previous channels().list(mine=True)
-        # verification required youtube.readonly and caused HTTP 403.
-        scopes=["https://www.googleapis.com/auth/youtube.upload"],
+        scopes=[
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+        ],
     )
-    return build("youtube", "v3", credentials=credentials)
+    youtube = build("youtube", "v3", credentials=credentials)
+    # Fail closed: never upload if OAuth is authorized for the wrong channel.
+    channels = youtube.channels().list(part="id,snippet", mine=True).execute().get("items", [])
+    actual_id = channels[0]["id"] if channels else None
+    actual_title = channels[0].get("snippet", {}).get("title", "unknown") if channels else "no channel"
+    expected_id = os.environ["CMH_YOUTUBE_CHANNEL_ID"]
+    if actual_id != expected_id:
+        raise RuntimeError(
+            f"WRONG YOUTUBE CHANNEL - upload blocked. Authorized channel: "
+            f"{actual_title} ({actual_id}); expected channel ID: {expected_id}. "
+            "Create a new OAuth refresh token while selecting the Christian Melody Hub brand channel."
+        )
+    print(f"YouTube channel verified: {actual_title} ({actual_id})", flush=True)
+    return youtube
 
 
 def upload_video(path, title, description, tags, category="22", thumbnail=None):
