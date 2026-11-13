@@ -1,7 +1,11 @@
+import asyncio
+import glob
 import json
 import os
+import random
+import re
+import shutil
 import subprocess
-import textwrap
 import time
 from pathlib import Path
 
@@ -11,368 +15,506 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-ROOT = Path(__file__).resolve().parents[1]
+CHANNEL = "Christian Melody Hub"
+ROOT = Path(__file__).resolve().parent
 WORK = Path("work")
 WORK.mkdir(exist_ok=True)
-LANGUAGE = os.getenv("CMH_LANGUAGE", "English")
-SPACE = os.getenv("HF_SPACE", "ACE-Step/Ace-Step-v1.5")
-REQUIRED = ["GEMINI_API_KEY", "GOOGLE_OAUTH_CLIENT_ID",
-            "GOOGLE_OAUTH_CLIENT_SECRET", "CMH_YOUTUBE_REFRESH_TOKEN",
-            "CMH_YOUTUBE_CHANNEL_ID"]
-missing = [key for key in REQUIRED if not os.getenv(key)]
-if missing:
-    raise SystemExit("Missing required GitHub secret/variable(s): " + ", ".join(missing))
+STATE_FILE = ROOT / "state.json"
+INBOX = ROOT / "inbox"
+DONE = ROOT / "done"
+ASSETS_MUSIC = ROOT / "assets" / "music"
+JOB = os.getenv("JOB", "short").lower()
+MODE = os.getenv("MODE", "test").lower()
+LANGS = [x.strip() for x in os.getenv("LANGS", "English,Malayalam").split(",") if x.strip()]
+GEMINI_MODELS = [x.strip() for x in os.getenv(
+    "GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash"
+).split(",") if x.strip()]
+VOICES = {
+    "English": os.getenv("VOICE_EN", "en-US-AndrewNeural"),
+    "Malayalam": os.getenv("VOICE_ML", "ml-IN-SobhanaNeural"),
+}
+THEMES = [
+    "peace", "hope", "gratitude", "strength in hard times", "forgiveness",
+    "trusting God", "God's guidance", "love", "comfort", "joy", "patience",
+    "new beginnings",
+]
+PALETTES = [
+    ((14, 22, 60), (196, 96, 110), (255, 214, 130)),
+    ((10, 30, 50), (60, 120, 150), (255, 230, 170)),
+    ((40, 20, 70), (220, 110, 90), (255, 200, 120)),
+]
+FONTS = {}
 
 
-def generate_song():
-    lang_rule = "Write in natural contemporary English." if LANGUAGE.lower() == "english" else "Write in Malayalam script, natural devotional Malayalam."
-    prompt = f"""
-Create one completely original Christian worship song in {LANGUAGE}.
-{lang_rule}
-Theme: God's grace, hope and comfort in Jesus. Avoid copying or imitating any existing song, hymn, artist or lyrics.
-Return ONLY valid JSON with keys:
-title (short), description (2 sentences), lyrics (array of objects with section and lines),
-music_prompt (detailed production direction), tags (array of strings).
-Use sections Verse 1, Chorus, Verse 2, Chorus, Bridge, Final Chorus.
-Each section should have 2-4 singable lines. Keep the full song suitable for about 2 minutes.
-The music_prompt must request a clear lead singing voice, melodic phrasing, warm piano,
-acoustic guitar, gentle strings and worship drums. It must be sung, not spoken.
-"""
-    api_key = os.environ["GEMINI_API_KEY"]
-    models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
-    retryable_statuses = {429, 500, 502, 503, 504}
-    response = None
+def run(cmd):
+    subprocess.run([str(x) for x in cmd], check=True)
+
+
+def media_duration(path):
+    value = subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "csv=p=0", str(path)
+    ], text=True).strip()
+    return float(value)
+
+
+def load_state():
+    if STATE_FILE.exists():
+        try:
+            state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            state = {}
+    else:
+        state = {}
+    state.setdefault("n", 0)
+    state.setdefault("refs", [])
+    state.setdefault("songs", [])
+    return state
+
+
+def save_state(state):
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def request_json(prompt):
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY")
     last_error = None
-
-    for model in models:
+    for model in GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        for attempt in range(1, 3):
-            print(f"Calling Gemini model {model} (attempt {attempt}/2)...", flush=True)
+        for attempt in range(2):
             try:
-                candidate = requests.post(
+                response = requests.post(
                     url,
                     params={"key": api_key},
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
                             "responseMimeType": "application/json",
-                            "temperature": 0.85
-                        }
+                            "temperature": 0.85,
+                        },
                     },
-                    timeout=120
+                    timeout=90,
                 )
-            except requests.RequestException as exc:
-                last_error = f"{model}: network error: {exc}"
-                if attempt == 2:
-                    print(last_error + "; moving to next model.", flush=True)
+                if response.ok:
+                    payload = response.json()
+                    text = payload["candidates"][0]["content"]["parts"][0]["text"]
+                    parsed = json.loads(text)
+                    if isinstance(parsed, list):
+                        parsed = parsed[0]
+                    if not isinstance(parsed, dict):
+                        raise ValueError("Model response was not a JSON object")
+                    print(f"Gemini content generated with {model}", flush=True)
+                    return parsed
+                last_error = f"{model}: HTTP {response.status_code}: {response.text[:500]}"
+                if response.status_code not in {429, 500, 502, 503, 504}:
                     break
-                delay = 10 * attempt
-                print(f"{last_error}. Retrying in {delay}s.", flush=True)
-                time.sleep(delay)
-                continue
+            except (requests.RequestException, KeyError, ValueError, json.JSONDecodeError) as exc:
+                last_error = f"{model}: {exc}"
+            if attempt == 0:
+                time.sleep(8)
+    groq_key = os.getenv("GROQ_API_KEY")
+    if groq_key:
+        try:
+            response = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {groq_key}"},
+                json={
+                    "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+                    "messages": [{"role": "user", "content": prompt}],
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=90,
+            )
+            response.raise_for_status()
+            parsed = json.loads(response.json()["choices"][0]["message"]["content"])
+            if not isinstance(parsed, dict):
+                raise ValueError("Groq response was not a JSON object")
+            print("Gemini unavailable; content generated with Groq fallback", flush=True)
+            return parsed
+        except Exception as exc:
+            last_error = f"{last_error}; Groq fallback: {exc}"
+    raise RuntimeError("All configured text-generation services failed: " + str(last_error))
 
-            if candidate.ok:
-                response = candidate
-                print(f"Gemini response received from {model}.", flush=True)
-                break
 
-            last_error = f"{model}: HTTP {candidate.status_code}: {candidate.text[:800]}"
-            if candidate.status_code not in retryable_statuses:
-                print(last_error + "; moving to next model.", flush=True)
-                break
+def make_content(state):
+    number = int(state["n"])
+    lang = LANGS[number % len(LANGS)]
+    theme = THEMES[number % len(THEMES)]
+    kind = ["reflection", "prayer", "blessing"][number % 3]
+    script = "natural Malayalam script" if lang.lower() == "malayalam" else "natural English"
+    prompt = f"""
+You create original, gentle Christian devotional YouTube Shorts for {CHANNEL}.
+Write one short {kind} about {theme} in {lang} ({script}).
+Keep spoken text 40-55 words, natural when read aloud, warm and non-denominational.
+Do not copy songs or copyrighted text. Scripture may be paraphrased; do not fabricate a Bible quotation.
+No promises of guaranteed healing, wealth, or outcomes.
+Avoid these recently used Bible references: {state["refs"][-30:]}
+Return only JSON:
+{{"title":"short title in English, max 55 characters",
+"reference":"accurate Bible reference or empty string",
+"spoken":"40-55 words in {lang}",
+"hashtags":["five short hashtags without #"],
+"video_query":"two or three English words for a nature video search"}}
+"""
+    content = request_json(prompt)
+    for key in ("title", "spoken"):
+        if not str(content.get(key, "")).strip():
+            raise RuntimeError(f"Gemini returned no {key}")
+    content["reference"] = str(content.get("reference") or "")
+    content["hashtags"] = content.get("hashtags") or ["Christian", "Prayer", "Faith"]
+    content["video_query"] = content.get("video_query") or "nature sunrise"
+    return lang, kind, content
 
-            if attempt == 2:
-                print(last_error + "; moving to next model.", flush=True)
-                break
 
-            delay = 10 * attempt
-            print(f"{last_error}. Retrying in {delay}s.", flush=True)
-            time.sleep(delay)
+def font(lang, size):
+    key = (lang, size)
+    if key not in FONTS:
+        family = "Noto Sans Malayalam:style=Bold" if lang.lower() == "malayalam" else "Noto Sans:style=Bold"
+        path = ""
+        try:
+            path = subprocess.check_output(["fc-match", "-f", "%{file}", family], text=True).strip()
+        except Exception:
+            pass
+        if not path or not Path(path).exists():
+            path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        try:
+            FONTS[key] = ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
+        except Exception:
+            FONTS[key] = ImageFont.load_default()
+    return FONTS[key]
 
-        if response is not None:
-            break
 
-    if response is None:
-        raise RuntimeError(
-            "All configured Gemini models failed. Last error: " + str(last_error)
+def make_gradient(size):
+    width, height = size
+    top, middle, bottom = random.choice(PALETTES)
+    image = Image.new("RGB", size)
+    draw = ImageDraw.Draw(image)
+    for y in range(height):
+        t = y / max(1, height - 1)
+        if t < 0.6:
+            a, b, p = top, middle, t / 0.6
+        else:
+            a, b, p = middle, bottom, (t - 0.6) / 0.4
+        color = tuple(int(a[i] + (b[i] - a[i]) * p) for i in range(3))
+        draw.line((0, y, width, y), fill=color)
+    return image
+
+
+def wrap_text(draw, text, selected_font, max_width):
+    lines, current = [], ""
+    for word in text.split():
+        candidate = (current + " " + word).strip()
+        if draw.textlength(candidate, font=selected_font) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def draw_centered(image, text, lang, size, y_center, band=False):
+    draw = ImageDraw.Draw(image, "RGBA")
+    width, height = image.size
+    selected_font = font(lang, size)
+    lines = wrap_text(draw, text, selected_font, int(width * 0.84))
+    line_height = int(size * 1.48)
+    y = int(height * y_center) - line_height * len(lines) // 2
+    if band:
+        draw.rounded_rectangle(
+            (int(width * 0.055), y - 24, int(width * 0.945), y + line_height * len(lines) + 12),
+            radius=32, fill=(0, 0, 0, 145),
         )
-    data = json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
-    if not data.get("title") or not data.get("lyrics") or not data.get("music_prompt"):
-        raise RuntimeError("Gemini returned incomplete song data")
-    for section in data["lyrics"]:
-        if not section.get("lines"):
-            raise RuntimeError("A lyric section has no lines")
-    return data
+    for line in lines:
+        box = draw.textbbox((0, 0), line, font=selected_font)
+        x = (width - (box[2] - box[0])) // 2
+        draw.text((x + 3, y + 3), line, font=selected_font, fill=(0, 0, 0, 230))
+        draw.text((x, y), line, font=selected_font, fill=(255, 248, 230, 255))
+        y += line_height
 
 
-def find_audio(value):
-    if isinstance(value, str):
-        if value.startswith("http://") or value.startswith("https://"):
-            return value
-        if Path(value).suffix.lower() in {".wav", ".mp3", ".flac", ".ogg", ".m4a"} and Path(value).exists():
-            return value
-    if isinstance(value, dict):
-        for key in ("path", "url", "value"):
-            found = find_audio(value.get(key))
-            if found:
-                return found
-    if isinstance(value, (list, tuple)):
-        for item in value:
-            found = find_audio(item)
-            if found:
-                return found
+def render_caption(text, lang, reference, path):
+    image = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    if reference:
+        draw_centered(image, reference, "English", 42, 0.16)
+    draw_centered(image, text, lang, 60, 0.53, band=True)
+    draw_centered(image, CHANNEL, "English", 35, 0.93)
+    image.save(path)
+
+
+def get_background(query, output_path):
+    api_key = os.getenv("PIXABAY_API_KEY")
+    if not api_key:
+        print("PIXABAY_API_KEY missing; using generated gradient background.", flush=True)
+        return None
+    queries = [query, "nature sunrise"]
+    for search in queries:
+        try:
+            response = requests.get(
+                "https://pixabay.com/api/videos/",
+                params={"key": api_key, "q": search, "per_page": 30, "safesearch": "true"},
+                timeout=35,
+            )
+            response.raise_for_status()
+            hits = [hit for hit in response.json().get("hits", []) if hit.get("duration", 0) >= 8]
+            random.shuffle(hits)
+            for hit in hits[:4]:
+                videos = hit.get("videos", {})
+                video = videos.get("medium") or videos.get("small")
+                if not video or not video.get("url"):
+                    continue
+                media = requests.get(video["url"], timeout=120)
+                media.raise_for_status()
+                output_path.write_bytes(media.content)
+                print(f"Using Pixabay video background for query: {search}", flush=True)
+                return output_path
+        except Exception as exc:
+            print(f"Pixabay background fallback for '{search}': {exc}", flush=True)
     return None
 
 
-def generate_audio(song, out_path):
-    from gradio_client import Client
+async def make_voice(text, voice, output_path):
+    import edge_tts
+    await edge_tts.Communicate(text, voice, rate="-8%").save(str(output_path))
 
-    token = os.environ.get("HF_TOKEN") or None
-    try:
-        client = Client(SPACE, token=token, verbose=False)
-    except TypeError:
-        client = Client(SPACE, verbose=False)
 
-    def flat(section):
-        if isinstance(section, str):
-            return section
-        if isinstance(section, dict):
-            heading = f'[{str(section.get("section") or section.get("name") or "").strip()}]\\n'
-            lines = section.get("lines", [])
-            return heading + "\\n".join(str(line) for line in lines)
-        return str(section)
-
-    raw_lyrics = song.get("lyrics", "")
-    if isinstance(raw_lyrics, list):
-        lyrics = "\\n".join(flat(section) for section in raw_lyrics)
+def make_music(seconds, output_path):
+    ASSETS_MUSIC.mkdir(parents=True, exist_ok=True)
+    available = glob.glob(str(ASSETS_MUSIC / "*.mp3"))
+    fade = f"afade=t=in:d=2,afade=t=out:st={max(0, seconds - 2):.2f}:d=2"
+    if available:
+        track = random.choice(available)
+        run([
+            "ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", track,
+            "-t", f"{seconds:.2f}", "-af", fade, "-b:a", "192k", output_path,
+        ])
+        print(f"Using background track: {Path(track).name}", flush=True)
     else:
-        lyrics = str(raw_lyrics or "")
+        # A quiet synthesized ambient bed; this is not a generated song or melody.
+        cmd = ["ffmpeg", "-y", "-loglevel", "error"]
+        for frequency in (130.81, 196.0, 261.63, 329.63):
+            cmd += ["-f", "lavfi", "-t", f"{seconds:.2f}", "-i", f"sine=frequency={frequency}:sample_rate=44100"]
+        cmd += [
+            "-filter_complex",
+            "[0:a][1:a][2:a][3:a]amix=inputs=4:normalize=0,volume=0.08,lowpass=f=700,"
+            + fade,
+            "-c:a", "libmp3lame", "-b:a", "128k", output_path,
+        ]
+        run(cmd)
+    return output_path
 
-    seconds = float(os.environ.get("CMH_SONG_SECONDS", "60"))
-    max_lines = max(4, int(seconds // 5))
-    kept_lines, sung_lines = [], 0
-    for line in lyrics.splitlines():
-        kept_lines.append(line)
-        stripped = line.strip()
-        if stripped and not (stripped.startswith("[") and stripped.endswith("]")):
-            sung_lines += 1
-            if sung_lines >= max_lines:
-                break
-    lyrics = "\\n".join(kept_lines)
 
-    caption = (
-        song.get("music_prompt") or song.get("style") or song.get("prompt")
-        or "uplifting Christian worship song, piano, strings, emotional vocals"
-    )
-    language = "en" if os.environ.get("CMH_LANGUAGE", "English").lower() == "english" else "unknown"
+def build_short(content, lang, output_path):
+    voice_path = WORK / "voice.mp3"
+    asyncio.run(make_voice(content["spoken"], VOICES[lang], voice_path))
+    voice_seconds = media_duration(voice_path)
+    total = voice_seconds + 2.0
 
-    print(f"ACE-Step lyrics trimmed to {sung_lines} sung lines for {seconds:.0f}s.", flush=True)
-    print("Calling ACE-Step /generation_wrapper ...", flush=True)
-    result = client.predict(
-        selected_model="acestep-v15-turbo",
-        generation_mode="custom",
-        simple_query_input="",
-        param_4=caption,
-        param_5=lyrics,
-        param_9=language,
-        param_14=None,
-        param_15=seconds,
-        param_16=1,
-        param_17=None,
-        param_18="",
-        param_23="text2music",
-        param_30="mp3",
-        param_47="vocals",
-        api_name="/generation_wrapper",
-    )
+    words = content["spoken"].split()
+    chunk_size = 5 if lang.lower() == "malayalam" else 7
+    chunks = [" ".join(words[i:i + chunk_size]) for i in range(0, len(words), chunk_size)]
+    total_chars = max(1, sum(len(chunk) for chunk in chunks))
+    segments = []
+    cursor = 0.5
+    for chunk in chunks:
+        segment_seconds = voice_seconds * len(chunk) / total_chars
+        segments.append((chunk, cursor, cursor + segment_seconds))
+        cursor += segment_seconds
+    if segments:
+        segments[-1] = (segments[-1][0], segments[-1][1], total)
 
-    def find_candidate(value):
-        if isinstance(value, str):
-            if value.startswith(("http://", "https://")):
-                return value
-            if Path(value).is_file():
-                return value
-            return None
-        if isinstance(value, dict):
-            for key in ("path", "url", "value", "name"):
-                found = find_candidate(value.get(key))
-                if found:
-                    return found
-            return None
-        if isinstance(value, (list, tuple)):
-            for item in value:
-                found = find_candidate(item)
-                if found:
-                    return found
-        return None
+    caption_paths = []
+    for index, (chunk, _, _) in enumerate(segments):
+        image_path = WORK / f"caption_{index}.png"
+        render_caption(chunk, lang, content["reference"], image_path)
+        caption_paths.append(image_path)
 
-    slots = list(result) if isinstance(result, (list, tuple)) else [result]
-    audio_source = None
-    for slot_index, slot in enumerate(slots):
-        candidate = find_candidate(slot)
-        if candidate and (
-            candidate.startswith(("http://", "https://"))
-            or Path(candidate).suffix.lower() in {".mp3", ".wav", ".flac", ".ogg", ".m4a"}
-        ):
-            audio_source = candidate
-            print(f"Found audio candidate in ACE-Step output slot {slot_index}.", flush=True)
-            break
-
-    if not audio_source:
-        print("ACE-Step returned no detectable audio file.", flush=True)
-        if len(slots) > 10:
-            print("STATUS:", slots[10], flush=True)
-        if len(slots) > 9:
-            print("DETAILS:", str(slots[9])[:2000], flush=True)
-        for index, slot in enumerate(slots):
-            print(f"OUTPUT_SLOT_{index}:", str(slot)[:500], flush=True)
-        raise RuntimeError("ACE-Step returned no audio; inspect STATUS and output slots above.")
-
-    if audio_source.startswith(("http://", "https://")):
-        response = requests.get(audio_source, timeout=180)
-        response.raise_for_status()
-        source_path = WORK / "ace_step_generated_audio"
-        source_path.write_bytes(response.content)
+    music = make_music(total, WORK / "background_music.mp3")
+    background = get_background(content.get("video_query", "nature sunrise"), WORK / "background.mp4")
+    if background:
+        inputs = ["-stream_loop", "-1", "-i", str(background)]
     else:
-        source_path = Path(audio_source)
+        background_image = WORK / "background.png"
+        make_gradient((1080, 1920)).save(background_image)
+        inputs = ["-loop", "1", "-framerate", "30", "-i", str(background_image)]
 
-    destination = Path(out_path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source_path),
-         "-acodec", "pcm_s16le", str(destination)],
-        check=True,
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-i", str(voice_path), "-i", str(music)]
+    for caption_path in caption_paths:
+        cmd += ["-i", str(caption_path)]
+    filters = (
+        "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,fps=30,eq=brightness=-0.10,setsar=1[v0]"
     )
-    if not destination.exists() or destination.stat().st_size <= 50_000:
-        raise RuntimeError("ACE-Step output conversion failed or produced an empty audio file.")
-
-    print(f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)", flush=True)
-    return destination
-
-def get_duration(path):
-    result = subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "csv=p=0", str(path)], text=True).strip()
-    return float(result)
-
-
-def get_font(size):
-    candidates = [
-        "/usr/share/fonts/truetype/noto/NotoSansMalayalam-Bold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    for index, (_, start, end) in enumerate(segments):
+        filters += f";[v{index}][{3 + index}:v]overlay=enable='between(t,{start:.2f},{end:.2f})'[v{index + 1}]"
+    filters += (
+        ";[1:a]adelay=500|500,volume=1.0[voice];"
+        "[2:a]volume=0.18[music];"
+        "[voice][music]amix=inputs=2:duration=longest:normalize=0[audio]"
+    )
+    cmd += [
+        "-filter_complex", filters, "-map", f"[v{len(segments)}]", "-map", "[audio]",
+        "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(output_path),
     ]
-    for candidate in candidates:
-        if Path(candidate).exists():
-            try:
-                return ImageFont.truetype(candidate, size, layout_engine=ImageFont.Layout.RAQM)
-            except Exception:
-                pass
-    return ImageFont.load_default()
+    run(cmd)
+    return output_path, total
 
 
-def draw_frame(text, path, size=(1920, 1080), title=False):
-    width, height = size
-    image = Image.new("RGB", size)
-    draw = ImageDraw.Draw(image)
-    top, bottom = (10, 24, 54), (87, 54, 75)
-    for y in range(height):
-        t = y / max(1, height - 1)
-        color = tuple(int(top[i] * (1-t) + bottom[i] * t) for i in range(3))
-        draw.line((0, y, width, y), fill=color)
-    draw.ellipse((width*0.72, -height*0.35, width*1.15, height*0.4), fill=(116, 82, 83))
-    draw.polygon([(0,height),(0,height*.84),(width*.28,height*.73),
-                  (width*.55,height*.86),(width*.8,height*.74),(width,height*.84),(width,height)],
-                 fill=(13, 19, 43))
-    font = get_font(72 if title else 58)
-    lines = textwrap.wrap(text, 34 if title else 38)
-    line_height = int(font.size * 1.5)
-    y = (height - line_height * len(lines)) // 2
-    for line in lines:
-        box = draw.textbbox((0, 0), line, font=font)
-        x = (width - (box[2] - box[0])) // 2
-        draw.text((x+3, y+3), line, font=font, fill=(0,0,0))
-        draw.text((x, y), line, font=font, fill=(255,248,232))
-        y += line_height
-    if title:
-        brand = "CHRISTIAN MELODY HUB"
-        small = get_font(34)
-        draw.text(((width-draw.textlength(brand,font=small))//2,height-100),
-                  brand,font=small,fill=(255,220,165))
-    image.save(path, quality=94)
-
-
-def render_video(song, audio):
-    duration = get_duration(audio)
-    lines = [line for section in song["lyrics"] for line in section["lines"] if line.strip()]
-    if not lines:
-        raise RuntimeError("No lyric lines to render")
-    frame_dir = WORK / "frames"
-    frame_dir.mkdir(exist_ok=True)
-    seconds = duration / len(lines)
-    concat = []
-    for index, line in enumerate(lines):
-        frame = frame_dir / f"{index:03}.jpg"
-        draw_frame(line, frame)
-        concat.extend([f"file '{frame.resolve()}'", f"duration {seconds:.3f}"])
-    concat.append(f"file '{(frame_dir / f'{len(lines)-1:03}.jpg').resolve()}'")
-    listing = frame_dir / "concat.txt"
-    listing.write_text("\n".join(concat), encoding="utf-8")
-    video = WORK / "christian-melody-hub-unlisted.mp4"
-    subprocess.run([
-        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-        "-i", str(listing), "-i", str(audio), "-vf", "fps=24,format=yuv420p",
-        "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac",
-        "-b:a", "192k", "-shortest", str(video)], check=True)
-    thumbnail = WORK / "thumbnail.jpg"
-    draw_frame(song["title"], thumbnail, (1280, 720), title=True)
-    return video, thumbnail, duration
-
-
-def upload_unlisted(song, video, thumbnail):
+def get_youtube():
+    required = [
+        "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
+        "CMH_YOUTUBE_REFRESH_TOKEN", "CMH_YOUTUBE_CHANNEL_ID",
+    ]
+    missing = [name for name in required if not os.getenv(name)]
+    if missing:
+        raise RuntimeError("Missing YouTube credentials: " + ", ".join(missing))
     credentials = Credentials(
-        None, refresh_token=os.environ["CMH_YOUTUBE_REFRESH_TOKEN"],
+        None,
+        refresh_token=os.environ["CMH_YOUTUBE_REFRESH_TOKEN"],
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["GOOGLE_OAUTH_CLIENT_ID"],
         client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
-        scopes=["https://www.googleapis.com/auth/youtube.upload"])
+        scopes=["https://www.googleapis.com/auth/youtube.upload"],
+    )
     youtube = build("youtube", "v3", credentials=credentials)
     channels = youtube.channels().list(part="id,snippet", mine=True).execute().get("items", [])
+    actual = channels[0]["id"] if channels else None
     expected = os.environ["CMH_YOUTUBE_CHANNEL_ID"]
-    if not channels or channels[0]["id"] != expected:
-        actual = channels[0]["id"] if channels else "no channel returned"
-        raise RuntimeError(f"Channel verification failed (authorized={actual}); upload cancelled.")
-    lyrics = "\n".join(line for section in song["lyrics"] for line in section["lines"])
-    description = (song.get("description", "") + "\n\n" + lyrics +
-                   "\n\nOriginal AI-assisted worship song.\n"
-                   "#ChristianMelodyHub #ChristianWorship #PraiseAndWorship")
+    if actual != expected:
+        raise RuntimeError(f"YouTube channel check failed: authorized={actual}, expected={expected}. Upload stopped.")
+    return youtube
+
+
+def upload_video(path, title, description, tags, category="22", thumbnail=None):
+    youtube = get_youtube()
+    privacy = "public" if MODE == "live" else "unlisted"
     body = {
         "snippet": {
-            "title": (song["title"] + " | " + LANGUAGE + " Christian Worship | Christian Melody Hub")[:100],
-            "description": description,
-            "tags": ["Christian Melody Hub", "Christian worship", "praise and worship",
-                     LANGUAGE + " Christian songs"],
-            "categoryId": "10"},
-        "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False,
-                   "containsSyntheticMedia": True}}
-    result = youtube.videos().insert(
-        part="snippet,status", body=body,
-        media_body=MediaFileUpload(str(video), mimetype="video/mp4",
-                                   resumable=True, chunksize=8*1024*1024)).execute()
-    youtube.thumbnails().set(
-        videoId=result["id"],
-        media_body=MediaFileUpload(str(thumbnail), mimetype="image/jpeg")).execute()
-    print("UPLOAD SUCCESS (UNLISTED): https://youtu.be/" + result["id"])
+            "title": title[:100],
+            "description": description[:4900],
+            "tags": tags[:15],
+            "categoryId": category,
+        },
+        "status": {
+            "privacyStatus": privacy,
+            "selfDeclaredMadeForKids": False,
+            "containsSyntheticMedia": True,
+        },
+    }
+    uploaded = youtube.videos().insert(
+        part="snippet,status",
+        body=body,
+        media_body=MediaFileUpload(str(path), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024),
+    ).execute()
+    if thumbnail:
+        try:
+            youtube.thumbnails().set(
+                videoId=uploaded["id"],
+                media_body=MediaFileUpload(str(thumbnail), mimetype="image/jpeg"),
+            ).execute()
+        except Exception as exc:
+            print("Thumbnail upload skipped:", exc, flush=True)
+    print(f"UPLOAD SUCCESS ({privacy.upper()}): https://youtu.be/{uploaded['id']}", flush=True)
+    return uploaded["id"]
+
+
+def run_short(state):
+    lang, kind, content = make_content(state)
+    video_path = WORK / "devotional_short.mp4"
+    build_short(content, lang, video_path)
+    tags = [str(tag).strip("# ") for tag in content["hashtags"]]
+    tags += ["Christian", "Bible verse", "Prayer", CHANNEL]
+    hashtags = " ".join("#" + re.sub(r"\s+", "", str(tag).lstrip("#")) for tag in content["hashtags"][:4])
+    description = (
+        f'{content["title"]}\n\n{content["reference"]}\n\n{content["spoken"]}\n\n'
+        f"Original devotional reflection with AI-assisted narration.\n\n"
+        f"{hashtags} #ChristianMelodyHub #Shorts"
+    )
+    video_id = upload_video(
+        video_path, f'{content["title"]} | {lang} {kind.title()} #Shorts',
+        description, tags, category="22",
+    )
+    state["refs"].append(content["reference"])
+    state["n"] += 1
+    print(f"Devotional Short complete: {video_id}", flush=True)
+
+
+def run_song(state):
+    INBOX.mkdir(parents=True, exist_ok=True)
+    DONE.mkdir(parents=True, exist_ok=True)
+    audio_files = sorted(glob.glob(str(INBOX / "*.mp3")))
+    if not audio_files:
+        print("Song inbox is empty; skipping song upload.", flush=True)
+        return
+    mp3_path = Path(audio_files[0])
+    lyrics_path = mp3_path.with_suffix(".txt")
+    if not lyrics_path.exists():
+        raise RuntimeError(f"Missing matching lyrics file: {lyrics_path.name}. Audio left in inbox.")
+    raw_lines = lyrics_path.read_text(encoding="utf-8").strip().splitlines()
+    title = raw_lines[0].strip() if raw_lines and raw_lines[0].strip() else mp3_path.stem.replace("-", " ").replace("_", " ").title()
+    lyric_lines = [line.strip() for line in raw_lines[1:] if line.strip()]
+    if not lyric_lines:
+        raise RuntimeError("Lyrics file needs a title on line 1 and lyrics below it.")
+    language_text = " ".join(lyric_lines)
+    lang = "Malayalam" if re.search(r"[\u0d00-\u0d7f]", language_text) else "English"
+    total = media_duration(mp3_path)
+    concat_dir = WORK / "song_frames"
+    shutil.rmtree(concat_dir, ignore_errors=True)
+    concat_dir.mkdir(parents=True)
+    seconds_per_line = total / len(lyric_lines)
+    manifest = []
+    for index, line in enumerate(lyric_lines):
+        frame = make_gradient((1920, 1080))
+        draw_centered(frame, line, lang, 68, 0.46, band=True)
+        draw_centered(frame, CHANNEL, "English", 34, 0.92)
+        frame_path = concat_dir / f"{index:04}.jpg"
+        frame.save(frame_path, quality=94)
+        manifest += [f"file '{frame_path.resolve()}'", f"duration {seconds_per_line:.3f}"]
+    manifest.append(f"file '{(concat_dir / f'{len(lyric_lines)-1:04}.jpg').resolve()}'")
+    concat_file = concat_dir / "frames.txt"
+    concat_file.write_text("\n".join(manifest), encoding="utf-8")
+    video = WORK / "worship_song_lyric_video.mp4"
+    run([
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+        "-i", concat_file, "-i", mp3_path, "-vf", "fps=24,format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac",
+        "-b:a", "192k", "-shortest", video,
+    ])
+    thumbnail = WORK / "song_thumbnail.jpg"
+    thumb = make_gradient((1280, 720))
+    draw_centered(thumb, title, lang, 78, 0.48, band=True)
+    draw_centered(thumb, CHANNEL, "English", 34, 0.90)
+    thumb.save(thumbnail, quality=94)
+    desc = (
+        f"{title}\n\n" + "\n".join(lyric_lines)
+        + "\n\nOriginal worship song. AI-assisted lyric-video production.\n"
+        "#ChristianWorship #WorshipSongs #ChristianMelodyHub"
+    )
+    video_id = upload_video(
+        video, f"{title} | Original Christian Worship | {CHANNEL}",
+        desc, ["Christian songs", "Christian worship", "Gospel", CHANNEL],
+        category="10", thumbnail=thumbnail,
+    )
+    # Move the pair only after YouTube confirms the upload succeeded.
+    shutil.move(str(mp3_path), str(DONE / mp3_path.name))
+    shutil.move(str(lyrics_path), str(DONE / lyrics_path.name))
+    state["songs"].append({"title": title, "video_id": video_id})
+    print(f"Song upload and inbox cleanup complete: {video_id}", flush=True)
 
 
 def main():
-    song = generate_song()
-    audio = generate_audio(song, WORK / "song.wav")
-    duration = get_duration(audio)
-    if duration < 30:
-        raise RuntimeError(f"Generated audio is too short ({duration:.1f}s); upload cancelled.")
-    video, thumbnail, _ = render_video(song, audio)
-    upload_unlisted(song, video, thumbnail)
+    if JOB not in {"short", "song"}:
+        raise RuntimeError("JOB must be 'short' or 'song'")
+    state = load_state()
+    if JOB == "song":
+        run_song(state)
+    else:
+        run_short(state)
+    save_state(state)
 
 
 if __name__ == "__main__":
