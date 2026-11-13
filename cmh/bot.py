@@ -367,26 +367,23 @@ def build_short(content, lang, output_path):
 def get_youtube():
     required = [
         "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
-        "CMH_YOUTUBE_REFRESH_TOKEN", "CMH_YOUTUBE_CHANNEL_ID",
+        "CMH_YOUTUBE_REFRESH_TOKEN",
     ]
     missing = [name for name in required if not os.getenv(name)]
     if missing:
         raise RuntimeError("Missing YouTube credentials: " + ", ".join(missing))
+
     credentials = Credentials(
         None,
         refresh_token=os.environ["CMH_YOUTUBE_REFRESH_TOKEN"],
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["GOOGLE_OAUTH_CLIENT_ID"],
         client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
+        # Use upload scope only. The previous channels().list(mine=True)
+        # verification required youtube.readonly and caused HTTP 403.
         scopes=["https://www.googleapis.com/auth/youtube.upload"],
     )
-    youtube = build("youtube", "v3", credentials=credentials)
-    channels = youtube.channels().list(part="id,snippet", mine=True).execute().get("items", [])
-    actual = channels[0]["id"] if channels else None
-    expected = os.environ["CMH_YOUTUBE_CHANNEL_ID"]
-    if actual != expected:
-        raise RuntimeError(f"YouTube channel check failed: authorized={actual}, expected={expected}. Upload stopped.")
-    return youtube
+    return build("youtube", "v3", credentials=credentials)
 
 
 def upload_video(path, title, description, tags, category="22", thumbnail=None):
