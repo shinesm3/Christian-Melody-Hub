@@ -1,5 +1,5 @@
 requests
 Pillow
-gradio_client
+edge-tts
 google-api-python-client
 google-auth
