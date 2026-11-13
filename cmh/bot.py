@@ -131,7 +131,10 @@ def generate_audio(song, destination):
                         for s in song["lyrics"])
     prompt = song["music_prompt"] + "\nSing these original lyrics. Do not speak them.\n" + lyrics
     token = os.getenv("HF_TOKEN") or None
-    client = Client(SPACE, hf_token=token, verbose=True)
+    try:
+        client = Client(SPACE, token=token or None, verbose=True)
+    except TypeError:
+        client = Client(SPACE, verbose=True)
     api = client.view_api(return_format="dict")
     endpoints = api.get("named_endpoints", {})
     if not endpoints:
