@@ -155,7 +155,7 @@ Return only JSON:
 {{"title":"short title in natural Malayalam script, max 55 characters",
 "reference":"accurate Bible reference or empty string",
 "spoken":"40-55 words in {lang}",
-"hashtags":["five short hashtags without #"],
+"hashtags":["five short hashtags written in Malayalam script, without #"],
 "video_query":"two or three English words for a nature video search"}}
 """
     content = request_json(prompt)
@@ -167,7 +167,9 @@ Return only JSON:
         raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
     if not re.search(r"[\u0d00-\u0d7f]", str(content.get("title", ""))):
         raise RuntimeError("Malayalam-only check failed: video title is not in Malayalam script.")
-    content["hashtags"] = content.get("hashtags") or ["Christian", "Prayer", "Faith"]
+    content["hashtags"] = [str(tag) for tag in (content.get("hashtags") or []) if re.search(r"[\u0d00-\u0d7f]", str(tag))][:5]
+    if not content["hashtags"]:
+        content["hashtags"] = ["ക്രിസ്തീയവിശ്വാസം", "പ്രാർത്ഥന", "ദൈവസ്നേഹം", "ബൈബിൾവചനം"]
     content["video_query"] = content.get("video_query") or "nature sunrise"
     return lang, kind, content
 
@@ -471,6 +473,8 @@ def run_song(state):
         raise RuntimeError(f"Missing matching lyrics file: {lyrics_path.name}. Audio left in inbox.")
     raw_lines = lyrics_path.read_text(encoding="utf-8").strip().splitlines()
     title = raw_lines[0].strip() if raw_lines and raw_lines[0].strip() else mp3_path.stem.replace("-", " ").replace("_", " ").title()
+    if not re.search(r"[\u0d00-\u0d7f]", title):
+        raise RuntimeError("Malayalam-only check failed: song title must be in Malayalam script. Audio and lyrics left in inbox.")
     lyric_lines = [line.strip() for line in raw_lines[1:] if line.strip()]
     if not lyric_lines:
         raise RuntimeError("Lyrics file needs a title on line 1 and lyrics below it.")
