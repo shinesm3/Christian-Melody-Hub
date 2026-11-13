@@ -38,45 +38,64 @@ Each section should have 2-4 singable lines. Keep the full song suitable for abo
 The music_prompt must request a clear lead singing voice, melodic phrasing, warm piano,
 acoustic guitar, gentle strings and worship drums. It must be sung, not spoken.
 """
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}],
-               "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}}
     api_key = os.environ["GEMINI_API_KEY"]
+    models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
     retryable_statuses = {429, 500, 502, 503, 504}
     response = None
-    for attempt in range(1, 6):
-        print(f"Calling Gemini API (attempt {attempt}/5)...", flush=True)
-        try:
-            candidate = requests.post(
-                url, params={"key": api_key}, json=payload, timeout=120)
-        except requests.RequestException as exc:
-            if attempt == 5:
-                raise RuntimeError(f"Gemini network request failed after 5 attempts: {exc}") from exc
-            delay = min(10 * (2 ** (attempt - 1)), 80)
-            print(f"Gemini network error: {exc}. Retrying in {delay}s.", flush=True)
-            time.sleep(delay)
-            continue
+    last_error = None
 
-        if candidate.ok:
-            response = candidate
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for attempt in range(1, 3):
+            print(f"Calling Gemini model {model} (attempt {attempt}/2)...", flush=True)
+            try:
+                candidate = requests.post(
+                    url,
+                    params={"key": api_key},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "responseMimeType": "application/json",
+                            "temperature": 0.85
+                        }
+                    },
+                    timeout=120
+                )
+            except requests.RequestException as exc:
+                last_error = f"{model}: network error: {exc}"
+                if attempt == 2:
+                    print(last_error + "; moving to next model.", flush=True)
+                    break
+                delay = 10 * attempt
+                print(f"{last_error}. Retrying in {delay}s.", flush=True)
+                time.sleep(delay)
+                continue
+
+            if candidate.ok:
+                response = candidate
+                print(f"Gemini response received from {model}.", flush=True)
+                break
+
+            last_error = f"{model}: HTTP {candidate.status_code}: {candidate.text[:800]}"
+            if candidate.status_code not in retryable_statuses:
+                print(last_error + "; moving to next model.", flush=True)
+                break
+
+            if attempt == 2:
+                print(last_error + "; moving to next model.", flush=True)
+                break
+
+            delay = 10 * attempt
+            print(f"{last_error}. Retrying in {delay}s.", flush=True)
+            time.sleep(delay)
+
+        if response is not None:
             break
 
-        if candidate.status_code not in retryable_statuses or attempt == 5:
-            detail = candidate.text[:1200]
-            raise RuntimeError(
-                f"Gemini API returned HTTP {candidate.status_code} after {attempt} attempt(s): {detail}"
-            )
-
-        delay = min(10 * (2 ** (attempt - 1)), 80)
-        print(
-            f"Gemini returned HTTP {candidate.status_code}. "
-            f"Retrying in {delay}s (attempt {attempt}/5).",
-            flush=True
-        )
-        time.sleep(delay)
-
     if response is None:
-        raise RuntimeError("Gemini did not return a successful response after 5 attempts.")
+        raise RuntimeError(
+            "All configured Gemini models failed. Last error: " + str(last_error)
+        )
     data = json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
     if not data.get("title") or not data.get("lyrics") or not data.get("music_prompt"):
         raise RuntimeError("Gemini returned incomplete song data")
