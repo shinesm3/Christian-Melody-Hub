@@ -1,31 +1,63 @@
-# Christian Melody Hub - GitHub Actions pilot
+# Christian Melody Hub - GPU-free GitHub Actions workflow
 
-This workflow is deliberately manual-only. Each run generates one song and attempts one **Unlisted** YouTube upload. It never publishes publicly.
+This repository runs a GPU-free devotional Short pipeline and a separate lyric-video uploader. All uploads remain **Unlisted** while `MODE=test`.
 
-## Existing credentials reused
+## What runs
+
+- Five devotional Shorts per day, alternating English and Malayalam.
+- Each Short uses Gemini (Groq fallback if configured), Edge TTS narration, FFmpeg captions/audio mixing, and a Pixabay nature-video background.
+- If Pixabay is unavailable or not configured, the workflow uses a generated gradient background.
+- One queued full-length lyric video is attempted daily. It uses an MP3 and matching TXT lyrics uploaded to `cmh/inbox/`. If no song is queued, the job exits successfully without uploading.
+- No Hugging Face, ACE-Step, Gradio client, or external GPU is used.
+
+## GitHub Actions secrets
+
+Required:
 - `GEMINI_API_KEY`
 - `GOOGLE_OAUTH_CLIENT_ID`
 - `GOOGLE_OAUTH_CLIENT_SECRET`
+- `CMH_YOUTUBE_REFRESH_TOKEN`
 
-## Christian Melody Hub-specific settings
-Add this repository secret:
-- `CMH_YOUTUBE_REFRESH_TOKEN`: OAuth refresh token authorized while selecting the Christian Melody Hub channel, with scope `https://www.googleapis.com/auth/youtube.upload`.
+Optional:
+- `GROQ_API_KEY` - fallback text generation if Gemini is unavailable.
+- `PIXABAY_API_KEY` - video backgrounds. Without it the bot uses a gradient background.
+- `VOICE_EN` - optional Edge TTS voice override (default `en-US-AndrewNeural`).
+- `VOICE_ML` - optional Malayalam Edge TTS voice override (default `ml-IN-SobhanaNeural`).
 
-Add this repository variable:
-- `CMH_YOUTUBE_CHANNEL_ID`: the channel ID (starts with UC), not the @handle.
+Repository variable:
+- `YOUTUBE_CHANNEL_ID` - expected Christian Melody Hub channel ID. The script verifies the authenticated channel before uploading.
 
-Optional secret:
-- `HF_TOKEN`: Hugging Face user token. The public Space may be callable without it; authentication can improve rate limits but does not guarantee free GPU capacity.
+The YouTube OAuth refresh token must belong to Christian Melody Hub and have the YouTube upload scope. The bot aborts if the authenticated channel ID does not match the configured channel ID.
 
-## Run
-GitHub → Actions → **Christian Melody Hub - Unlisted test** → Run workflow → select English first.
+## Test manually
 
-## Music generation
-Uses the public ACE-Step 1.5 Hugging Face Space through its Gradio API. Public Space availability, queue capacity, GPU quota, and endpoint changes are outside this repository's control. A failed generation must stop before YouTube upload.
+GitHub → Actions → **Christian Melody Hub - Unlisted test** → Run workflow. Choose:
+- `short` to generate one devotional Short.
+- `song` to process the next MP3/TXT pair from the inbox.
 
-## Important
-- No schedule is enabled until the manual test succeeds.
-- Upload privacy is hard-coded to `unlisted`.
-- The code verifies the OAuth-authorized channel ID before upload and aborts if it does not match.
-- The first English test is recommended. Malayalam singing quality must be reviewed separately.
-- This pilot has not been proven against the live public Space; inspect the Actions log if its current API signature differs.
+Uploads are hard-coded by workflow to `MODE=test`, which means Unlisted. Do not change this to `live` until you have reviewed the content and confirmed the correct channel.
+
+## Queue a full worship song
+
+Upload these two files to `cmh/inbox/`:
+- `my-song.mp3`
+- `my-song.txt`
+
+The TXT file format is:
+1. First line: video title.
+2. Remaining lines: lyrics. Section labels such as `[Chorus]` are allowed and will appear in the lyric display as text; remove them if you do not want them shown.
+
+After a confirmed upload, the workflow moves the MP3 and TXT files to `cmh/done/`. If the upload fails, the original files remain in the inbox.
+
+You must have rights to use the song and background track, including any commercial-use rights needed for your channel.
+
+## Schedule
+
+The workflow attempts five Shorts per day and one song-inbox check per day. GitHub Actions cron is UTC and may start a few minutes late. You can change the schedule in `.github/workflows/cmh.yml`.
+
+## Important notes
+
+- Edge TTS and Pixabay are external services and can change availability or terms.
+- A synthesized ambient sound bed is used when no MP3 is present in `cmh/assets/music/`; it is background ambience, not a sung worship song.
+- Check Malayalam narration quality before approving public release.
+- No public uploads are enabled by this workflow.
