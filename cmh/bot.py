@@ -124,9 +124,7 @@ def find_audio(value):
     return None
 
 
-def generate_audio(song, destination):
-    """Generate one sung worship track through ACE-Step's generation endpoint."""
-    import shutil
+def generate_audio(song, out_path):
     from gradio_client import Client
 
     token = os.environ.get("HF_TOKEN") or None
@@ -135,33 +133,41 @@ def generate_audio(song, destination):
     except TypeError:
         client = Client(SPACE, verbose=False)
 
+    def flat(section):
+        if isinstance(section, str):
+            return section
+        if isinstance(section, dict):
+            heading = f'[{str(section.get("section") or section.get("name") or "").strip()}]\\n'
+            lines = section.get("lines", [])
+            return heading + "\\n".join(str(line) for line in lines)
+        return str(section)
+
     raw_lyrics = song.get("lyrics", "")
     if isinstance(raw_lyrics, list):
-        lyric_sections = []
-        for section in raw_lyrics:
-            if isinstance(section, str):
-                lyric_sections.append(section)
-            elif isinstance(section, dict):
-                lines = section.get("lines", [])
-                if isinstance(lines, list):
-                    lyric_sections.append("\n".join(str(line) for line in lines))
-        lyrics = "\n".join(lyric_sections)
+        lyrics = "\\n".join(flat(section) for section in raw_lyrics)
     else:
         lyrics = str(raw_lyrics or "")
 
+    seconds = float(os.environ.get("CMH_SONG_SECONDS", "60"))
+    max_lines = max(4, int(seconds // 5))
+    kept_lines, sung_lines = [], 0
+    for line in lyrics.splitlines():
+        kept_lines.append(line)
+        stripped = line.strip()
+        if stripped and not (stripped.startswith("[") and stripped.endswith("]")):
+            sung_lines += 1
+            if sung_lines >= max_lines:
+                break
+    lyrics = "\\n".join(kept_lines)
+
     caption = (
-        song.get("music_prompt")
-        or song.get("style")
-        or song.get("prompt")
+        song.get("music_prompt") or song.get("style") or song.get("prompt")
         or "uplifting Christian worship song, piano, strings, emotional vocals"
     )
-    seconds = float(os.environ.get("CMH_SONG_SECONDS", "60"))
-    language = (
-        "en" if os.environ.get("CMH_LANGUAGE", "English").lower() == "english"
-        else "unknown"
-    )
+    language = "en" if os.environ.get("CMH_LANGUAGE", "English").lower() == "english" else "unknown"
 
-    print("Calling ACE-Step /generation_wrapper (turbo model, one sample)...", flush=True)
+    print(f"ACE-Step lyrics trimmed to {sung_lines} sung lines for {seconds:.0f}s.", flush=True)
+    print("Calling ACE-Step /generation_wrapper ...", flush=True)
     result = client.predict(
         selected_model="acestep-v15-turbo",
         generation_mode="custom",
@@ -180,15 +186,47 @@ def generate_audio(song, destination):
         api_name="/generation_wrapper",
     )
 
-    # The first output is the first generated audio sample. Gradio may
-    # represent it as a path, URL, or FileData-like dictionary.
-    first_sample = result[0] if isinstance(result, (list, tuple)) and result else result
-    audio_source = find_audio(first_sample)
+    def find_candidate(value):
+        if isinstance(value, str):
+            if value.startswith(("http://", "https://")):
+                return value
+            if Path(value).is_file():
+                return value
+            return None
+        if isinstance(value, dict):
+            for key in ("path", "url", "value", "name"):
+                found = find_candidate(value.get(key))
+                if found:
+                    return found
+            return None
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                found = find_candidate(item)
+                if found:
+                    return found
+        return None
+
+    slots = list(result) if isinstance(result, (list, tuple)) else [result]
+    audio_source = None
+    for slot_index, slot in enumerate(slots):
+        candidate = find_candidate(slot)
+        if candidate and (
+            candidate.startswith(("http://", "https://"))
+            or Path(candidate).suffix.lower() in {".mp3", ".wav", ".flac", ".ogg", ".m4a"}
+        ):
+            audio_source = candidate
+            print(f"Found audio candidate in ACE-Step output slot {slot_index}.", flush=True)
+            break
+
     if not audio_source:
-        raise RuntimeError(
-            "ACE-Step returned no audio in its first output. "
-            f"Result type: {type(result).__name__}; first output: {first_sample!r}"
-        )
+        print("ACE-Step returned no detectable audio file.", flush=True)
+        if len(slots) > 10:
+            print("STATUS:", slots[10], flush=True)
+        if len(slots) > 9:
+            print("DETAILS:", str(slots[9])[:2000], flush=True)
+        for index, slot in enumerate(slots):
+            print(f"OUTPUT_SLOT_{index}:", str(slot)[:500], flush=True)
+        raise RuntimeError("ACE-Step returned no audio; inspect STATUS and output slots above.")
 
     if audio_source.startswith(("http://", "https://")):
         response = requests.get(audio_source, timeout=180)
@@ -198,12 +236,8 @@ def generate_audio(song, destination):
     else:
         source_path = Path(audio_source)
 
+    destination = Path(out_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    if source_path.resolve() == destination.resolve():
-        return destination
-
-    # ACE-Step is configured for MP3 output; convert it to the WAV path
-    # expected by the rest of this pipeline.
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source_path),
          "-acodec", "pcm_s16le", str(destination)],
@@ -212,12 +246,8 @@ def generate_audio(song, destination):
     if not destination.exists() or destination.stat().st_size <= 50_000:
         raise RuntimeError("ACE-Step output conversion failed or produced an empty audio file.")
 
-    print(
-        f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)",
-        flush=True,
-    )
+    print(f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)", flush=True)
     return destination
-
 
 def get_duration(path):
     result = subprocess.check_output([
