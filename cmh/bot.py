@@ -125,106 +125,97 @@ def find_audio(value):
 
 
 def generate_audio(song, destination):
-    """Generate one sung track using ACE-Step's documented Gradio endpoint."""
+    """Generate one sung worship track through ACE-Step's generation endpoint."""
+    import shutil
     from gradio_client import Client
 
-    lyrics = "\n".join(
-        f'[{section.get("section", "Verse")}]\n' + "\n".join(section["lines"])
-        for section in song["lyrics"]
-    )
-    music_prompt = (
-        song["music_prompt"]
-        + "\nSing these original lyrics. Do not speak them.\n"
-        + lyrics
-    )
-
-    token = os.getenv("HF_TOKEN") or None
+    token = os.environ.get("HF_TOKEN") or None
     try:
-        client = Client(SPACE, token=token, verbose=True)
+        client = Client(SPACE, token=token, verbose=False)
     except TypeError:
-        client = Client(SPACE, verbose=True)
+        client = Client(SPACE, verbose=False)
 
-    seconds = int(os.getenv("CMH_SONG_SECONDS", "60"))
-    # ACE-Step's generation wrapper has a fixed 49-input UI signature.
-    # Use simple mode to avoid custom-mode audio upload inputs.
-    args = [
-        "acestep-v15-xl-turbo",  # selected_model
-        "simple",                # generation_mode
-        music_prompt,            # simple_query_input (required)
-        "en" if LANGUAGE.lower() == "english" else "unknown",
-        "",                      # param_4
-        "",                      # param_5
-        0,                       # param_6
-        "",                      # param_7
-        "",                      # param_8
-        "en" if LANGUAGE.lower() == "english" else "unknown",  # param_9
-        8,                       # param_10
-        7.0,                     # param_11
-        True,                    # param_12
-        "-1",                    # param_13
-        None,                    # param_14 (audio input unused in simple mode)
-        -1,                      # param_15
-        2,                       # param_16
-        None,                    # param_17 (audio input unused in simple mode)
-        lyrics,                  # param_18
-        0.0,                     # param_19
-        -1,                      # param_20
-        "Fill the audio semantic mask based on the given conditions:",
-        1.0,                     # param_22
-        "text2music",            # param_23
-        False,                   # param_24 instrumental off
-        0.0,                     # param_25
-        1.0,                     # param_26
-        3.0,                     # param_27
-        "ode",                   # param_28
-        "",                      # param_29
-        "mp3",                   # param_30
-        0.85,                    # param_31
-        True,                    # param_32
-        2.0,                     # param_33
-        0,                       # param_34
-        0.9,                     # param_35
-        "NO USER INPUT",         # param_36
-        True,                    # param_37
-        True,                    # param_38
-        True,                    # param_39
-        False,                   # param_41
-        True,                    # param_42
-        False,                   # param_43
-        False,                   # param_44
-        0.5,                     # param_45
-        8,                       # param_46
-        "vocals",                # param_47 required instrument selector
-        ["vocals", "strings", "keyboard", "guitar", "drums"],  # param_48
-        False,                   # param_49
-    ]
+    raw_lyrics = song.get("lyrics", "")
+    if isinstance(raw_lyrics, list):
+        lyric_sections = []
+        for section in raw_lyrics:
+            if isinstance(section, str):
+                lyric_sections.append(section)
+            elif isinstance(section, dict):
+                lines = section.get("lines", [])
+                if isinstance(lines, list):
+                    lyric_sections.append("\n".join(str(line) for line in lines))
+        lyrics = "\n".join(lyric_sections)
+    else:
+        lyrics = str(raw_lyrics or "")
 
-    print("Calling ACE-Step /generation_wrapper (single generation request)...", flush=True)
-    result = client.predict(*args, api_name="/generation_wrapper")
+    caption = (
+        song.get("music_prompt")
+        or song.get("style")
+        or song.get("prompt")
+        or "uplifting Christian worship song, piano, strings, emotional vocals"
+    )
+    seconds = float(os.environ.get("CMH_SONG_SECONDS", "60"))
+    language = (
+        "en" if os.environ.get("CMH_LANGUAGE", "English").lower() == "english"
+        else "unknown"
+    )
 
-    # Endpoint returns multiple generated audio slots followed by metadata.
-    candidates = result[:8] if isinstance(result, (list, tuple)) else [result]
-    audio = None
-    for item in candidates:
-        audio = find_audio(item)
-        if audio:
-            break
-    if not audio:
+    print("Calling ACE-Step /generation_wrapper (turbo model, one sample)...", flush=True)
+    result = client.predict(
+        selected_model="acestep-v15-turbo",
+        generation_mode="custom",
+        simple_query_input="",
+        param_4=caption,
+        param_5=lyrics,
+        param_9=language,
+        param_14=None,
+        param_15=seconds,
+        param_16=1,
+        param_17=None,
+        param_18="",
+        param_23="text2music",
+        param_30="mp3",
+        param_47="vocals",
+        api_name="/generation_wrapper",
+    )
+
+    # The first output is the first generated audio sample. Gradio may
+    # represent it as a path, URL, or FileData-like dictionary.
+    first_sample = result[0] if isinstance(result, (list, tuple)) and result else result
+    audio_source = find_audio(first_sample)
+    if not audio_source:
         raise RuntimeError(
-            "ACE-Step /generation_wrapper completed but did not return a generated audio file. "
-            f"Result: {result!r}"
+            "ACE-Step returned no audio in its first output. "
+            f"Result type: {type(result).__name__}; first output: {first_sample!r}"
         )
 
-    if audio.startswith(("http://", "https://")):
-        response = requests.get(audio, timeout=180)
+    if audio_source.startswith(("http://", "https://")):
+        response = requests.get(audio_source, timeout=180)
         response.raise_for_status()
-        destination.write_bytes(response.content)
+        source_path = WORK / "ace_step_generated_audio"
+        source_path.write_bytes(response.content)
     else:
-        destination.write_bytes(Path(audio).read_bytes())
+        source_path = Path(audio_source)
 
-    if destination.stat().st_size <= 50_000:
-        raise RuntimeError("ACE-Step returned an audio file that is unexpectedly small.")
-    print(f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)", flush=True)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if source_path.resolve() == destination.resolve():
+        return destination
+
+    # ACE-Step is configured for MP3 output; convert it to the WAV path
+    # expected by the rest of this pipeline.
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source_path),
+         "-acodec", "pcm_s16le", str(destination)],
+        check=True,
+    )
+    if not destination.exists() or destination.stat().st_size <= 50_000:
+        raise RuntimeError("ACE-Step output conversion failed or produced an empty audio file.")
+
+    print(
+        f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)",
+        flush=True,
+    )
     return destination
 
 
