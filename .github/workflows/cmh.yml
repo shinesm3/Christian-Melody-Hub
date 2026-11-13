@@ -1,9 +1,6 @@
 name: Christian Melody Hub - Unlisted test
 
 on:
-  schedule:
-    - cron: "30 1,5,9,13,17 * * *" # devotional Shorts: 06:00, 10:00, 14:00, 18:00, 22:00 UTC
-    - cron: "30 11 * * *"          # queued song: 17:00 UTC
   workflow_dispatch:
     inputs:
       job:
