@@ -282,9 +282,22 @@ def get_background(query, output_path):
     return None
 
 
-async def make_voice(text, voice, output_path):
+async def make_voice(text, voice, output_path, rate="-3%", pitch="+1Hz"):
     import edge_tts
-    await edge_tts.Communicate(text, voice, rate="-8%").save(str(output_path))
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(output_path))
+
+
+def run_voice_preview():
+    sample = (
+        "പ്രിയപ്പെട്ടവരേ, ജീവിതത്തിലെ ഓരോ നിമിഷത്തിലും ദൈവത്തിന്റെ സ്നേഹം നമ്മോടൊപ്പമുണ്ട്. "
+        "നമ്മുടെ ആശങ്കകളും ഭാരങ്ങളും അവന്റെ കരങ്ങളിൽ ഏൽപ്പിക്കാം. "
+        "അവൻ നൽകുന്ന സമാധാനം നമ്മുടെ ഹൃദയങ്ങളെ നിറയ്ക്കട്ടെ. "
+        "ഇന്നത്തെ ദിവസം വിശ്വാസത്തോടെയും പ്രത്യാശയോടെയും മുന്നോട്ട് പോകാം. "
+        "കർത്താവ് നിങ്ങളെ അനുഗ്രഹിക്കട്ടെ."
+    )
+    output = ROOT / "christian_melody_hub_female_voice_preview.mp3"
+    asyncio.run(make_voice(sample, VOICES["Malayalam"], output, rate="-3%", pitch="+1Hz"))
+    print(f"Female Malayalam voice preview generated: {output}", flush=True)
 
 
 def make_music(seconds, output_path):
@@ -528,8 +541,11 @@ def run_song(state):
 
 
 def main():
+    if JOB == "voice-preview":
+        run_voice_preview()
+        return
     if JOB not in {"short", "song"}:
-        raise RuntimeError("JOB must be 'short' or 'song'")
+        raise RuntimeError("JOB must be 'short', 'song', or 'voice-preview'")
     state = load_state()
     if JOB == "song":
         run_song(state)
