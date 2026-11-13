@@ -10,6 +10,7 @@ on:
         options:
           - short
           - song
+          - voice-preview
         default: short
 
 permissions:
@@ -48,6 +49,7 @@ jobs:
         run: python -m py_compile cmh/bot.py
 
       - name: Generate and upload Unlisted content
+        if: inputs.job != 'voice-preview'
         env:
           JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 11 * * *' && 'song' || 'short') }}
           MODE: test
@@ -61,8 +63,24 @@ jobs:
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
         run: python cmh/bot.py
 
+      - name: Generate female Malayalam voice preview
+        if: inputs.job == 'voice-preview'
+        env:
+          JOB: voice-preview
+          VOICE_ML: ml-IN-SobhanaNeural
+        run: python cmh/bot.py
+
+      - name: Upload voice preview artifact
+        if: inputs.job == 'voice-preview'
+        uses: actions/upload-artifact@v4
+        with:
+          name: christian-melody-hub-female-malayalam-voice-preview
+          path: christian_melody_hub_female_voice_preview.mp3
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Save devotional state and processed songs
-        if: always()
+        if: always() && inputs.job != 'voice-preview'
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
