@@ -39,12 +39,28 @@ The music_prompt must request a clear lead singing voice, melodic phrasing, warm
 acoustic guitar, gentle strings and worship drums. It must be sung, not spoken.
 """
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
-    response = requests.post(
-        url, params={"key": os.environ["GEMINI_API_KEY"]},
-        json={"contents": [{"parts": [{"text": prompt}]}],
-              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}},
-        timeout=120)
-    response.raise_for_status()
+    payload = {"contents": [{"parts": [{"text": prompt}]}],
+               "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}}
+    response = None
+    retryable_statuses = {500, 502, 503, 504}
+    for attempt in range(1, 5):
+        try:
+            response = requests.post(
+                url, params={"key": os.environ["GEMINI_API_KEY"]},
+                json=payload, timeout=120)
+            if response.status_code not in retryable_statuses:
+                response.raise_for_status()
+                break
+            if attempt == 4:
+                response.raise_for_status()
+        except requests.RequestException:
+            if attempt == 4 or (response is not None and response.status_code not in retryable_statuses):
+                raise
+            wait_seconds = min(8 * (2 ** (attempt - 1)), 60)
+            print(f"Gemini temporarily unavailable (attempt {attempt}/4). Retrying in {wait_seconds}s...")
+            time.sleep(wait_seconds)
+    if response is None:
+        raise RuntimeError("Gemini request did not return a response")
     data = json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
     if not data.get("title") or not data.get("lyrics") or not data.get("music_prompt"):
         raise RuntimeError("Gemini returned incomplete song data")
