@@ -52,3 +52,21 @@ After a confirmed upload, the workflow moves both files to `cmh/done/`. If uploa
 The current workflow does not yet create AI-sung Malayalam songs or automatically produce 2–3 new full songs per day. GitHub Actions runners do not include a GPU, and the current bot only creates spoken devotional Shorts and lyric videos from supplied MP3s. We must add and test a separate music-generation step before claiming that full-song automation is ready.
 
 Use only original music/lyrics or material for which you have the necessary publishing and commercial-use rights.
+
+
+## Private voice-reference transcription test
+
+The `voice-transcribe` workflow option uses Groq Whisper (`whisper-large-v3-turbo`) to create a Malayalam transcript from a voice-reference recording. The audio is passed through a GitHub Actions secret and is **not committed to the repository**. The transcript is uploaded as a private Actions artifact for 7 days; review and correct it before any voice-cloning use.
+
+One-time setup:
+1. Convert the user's OGG recording to a Base64 string locally. On Windows PowerShell:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\\path\\to\\voice.ogg")) | Set-Clipboard
+   ```
+2. In GitHub, open Settings → Secrets and variables → Actions → New repository secret.
+3. Create `VOICE_REFERENCE_BASE64` and paste the Base64 value.
+4. Ensure `GROQ_API_KEY` is configured.
+5. Open Actions → Christian Melody Hub - Unlisted test → Run workflow → choose `voice-transcribe`.
+6. Download the `christian-melody-hub-voice-reference-transcript` artifact and check the Malayalam text.
+
+This option only transcribes the reference recording. It does not upload to YouTube or generate cloned speech. Keep the audio and transcript private, and do not use the transcript for cloning until it has been checked for accuracy.
