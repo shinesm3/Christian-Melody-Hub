@@ -125,69 +125,107 @@ def find_audio(value):
 
 
 def generate_audio(song, destination):
+    """Generate one sung track using ACE-Step's documented Gradio endpoint."""
     from gradio_client import Client
 
-    lyrics = "\n".join(f'[{s.get("section", "Verse")}]\n' + "\n".join(s["lines"])
-                        for s in song["lyrics"])
-    prompt = song["music_prompt"] + "\nSing these original lyrics. Do not speak them.\n" + lyrics
+    lyrics = "\n".join(
+        f'[{section.get("section", "Verse")}]\n' + "\n".join(section["lines"])
+        for section in song["lyrics"]
+    )
+    music_prompt = (
+        song["music_prompt"]
+        + "\nSing these original lyrics. Do not speak them.\n"
+        + lyrics
+    )
+
     token = os.getenv("HF_TOKEN") or None
     try:
-        client = Client(SPACE, token=token or None, verbose=True)
+        client = Client(SPACE, token=token, verbose=True)
     except TypeError:
         client = Client(SPACE, verbose=True)
-    api = client.view_api(return_format="dict")
-    endpoints = api.get("named_endpoints", {})
-    if not endpoints:
-        raise RuntimeError("The Hugging Face Space exposes no named Gradio endpoints")
 
-    preferred = [name for name in endpoints if any(word in name.lower()
-                 for word in ("generate", "music", "text2music", "predict"))]
-    candidates = preferred or list(endpoints)
-    last_error = None
-    for endpoint_name in candidates:
-        endpoint = endpoints[endpoint_name]
-        kwargs = {}
-        for parameter in endpoint.get("parameters", []):
-            name = parameter.get("parameter_name", "")
-            low = name.lower()
-            if low in ("prompt", "caption", "tags", "description", "style"):
-                kwargs[name] = prompt
-            elif "lyric" in low:
-                kwargs[name] = lyrics
-            elif "duration" in low or low in ("seconds", "length"):
-                kwargs[name] = int(os.getenv("CMH_SONG_SECONDS", "120"))
-            elif low in ("instrumental", "is_instrumental", "force_instrumental"):
-                kwargs[name] = False
-            elif low in ("language", "lang"):
-                kwargs[name] = LANGUAGE
-            elif low in ("batch_size", "num_samples", "n_samples"):
-                kwargs[name] = 1
-            elif low in ("seed",):
-                kwargs[name] = -1
-            elif parameter.get("parameter_has_default") is False:
-                # Unknown required inputs cannot safely be guessed.
-                kwargs = None
-                break
-        if kwargs is None:
-            continue
-        try:
-            print(f"Trying ACE-Step Space endpoint: {endpoint_name}")
-            result = client.predict(api_name=endpoint_name, **kwargs)
-            audio = find_audio(result)
-            if audio:
-                if audio.startswith(("http://", "https://")):
-                    r = requests.get(audio, timeout=180)
-                    r.raise_for_status()
-                    destination.write_bytes(r.content)
-                else:
-                    destination.write_bytes(Path(audio).read_bytes())
-                if destination.stat().st_size > 50_000:
-                    return destination
-            last_error = RuntimeError(f"Endpoint {endpoint_name} returned no audio file: {result!r}")
-        except Exception as exc:
-            last_error = exc
-            print(f"Endpoint failed: {endpoint_name}: {exc}")
-    raise RuntimeError(f"ACE-Step generation failed. Space={SPACE}. Last error: {last_error}")
+    seconds = int(os.getenv("CMH_SONG_SECONDS", "60"))
+    # ACE-Step's generation wrapper has a fixed 49-input UI signature.
+    # Use simple mode to avoid custom-mode audio upload inputs.
+    args = [
+        "acestep-v15-xl-turbo",  # selected_model
+        "simple",                # generation_mode
+        music_prompt,            # simple_query_input (required)
+        "en" if LANGUAGE.lower() == "english" else "unknown",
+        "",                      # param_4
+        "",                      # param_5
+        0,                       # param_6
+        "",                      # param_7
+        "",                      # param_8
+        "en" if LANGUAGE.lower() == "english" else "unknown",  # param_9
+        8,                       # param_10
+        7.0,                     # param_11
+        True,                    # param_12
+        "-1",                    # param_13
+        None,                    # param_14 (audio input unused in simple mode)
+        -1,                      # param_15
+        2,                       # param_16
+        None,                    # param_17 (audio input unused in simple mode)
+        lyrics,                  # param_18
+        0.0,                     # param_19
+        -1,                      # param_20
+        "Fill the audio semantic mask based on the given conditions:",
+        1.0,                     # param_22
+        "text2music",            # param_23
+        False,                   # param_24 instrumental off
+        0.0,                     # param_25
+        1.0,                     # param_26
+        3.0,                     # param_27
+        "ode",                   # param_28
+        "",                      # param_29
+        "mp3",                   # param_30
+        0.85,                    # param_31
+        True,                    # param_32
+        2.0,                     # param_33
+        0,                       # param_34
+        0.9,                     # param_35
+        "NO USER INPUT",         # param_36
+        True,                    # param_37
+        True,                    # param_38
+        True,                    # param_39
+        False,                   # param_41
+        True,                    # param_42
+        False,                   # param_43
+        False,                   # param_44
+        0.5,                     # param_45
+        8,                       # param_46
+        "vocals",                # param_47 required instrument selector
+        ["vocals", "strings", "keyboard", "guitar", "drums"],  # param_48
+        False,                   # param_49
+    ]
+
+    print("Calling ACE-Step /generation_wrapper (single generation request)...", flush=True)
+    result = client.predict(*args, api_name="/generation_wrapper")
+
+    # Endpoint returns multiple generated audio slots followed by metadata.
+    candidates = result[:8] if isinstance(result, (list, tuple)) else [result]
+    audio = None
+    for item in candidates:
+        audio = find_audio(item)
+        if audio:
+            break
+    if not audio:
+        raise RuntimeError(
+            "ACE-Step /generation_wrapper completed but did not return a generated audio file. "
+            f"Result: {result!r}"
+        )
+
+    if audio.startswith(("http://", "https://")):
+        response = requests.get(audio, timeout=180)
+        response.raise_for_status()
+        destination.write_bytes(response.content)
+    else:
+        destination.write_bytes(Path(audio).read_bytes())
+
+    if destination.stat().st_size <= 50_000:
+        raise RuntimeError("ACE-Step returned an audio file that is unexpectedly small.")
+    print(f"ACE-Step audio saved: {destination} ({destination.stat().st_size} bytes)", flush=True)
+    return destination
 
 
 def get_duration(path):
