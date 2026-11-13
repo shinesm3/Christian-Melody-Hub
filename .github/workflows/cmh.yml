@@ -55,5 +55,5 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE: ACE-Step/Ace-Step-v1.5
           CMH_LANGUAGE: ${{ inputs.language }}
-          CMH_SONG_SECONDS: "120"
+          CMH_SONG_SECONDS: "60"
         run: python cmh/bot.py
