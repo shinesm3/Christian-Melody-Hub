@@ -163,9 +163,9 @@ Return only JSON:
         if not str(content.get(key, "")).strip():
             raise RuntimeError(f"Gemini returned no {key}")
     content["reference"] = str(content.get("reference") or "")
-    if not re.search(r"[\\u0d00-\\u0d7f]", str(content.get("spoken", ""))):
+    if not re.search(r"[\u0d00-\u0d7f]", str(content.get("spoken", ""))):
         raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
-    if not re.search(r"[\\u0d00-\\u0d7f]", str(content.get("title", ""))):
+    if not re.search(r"[\u0d00-\u0d7f]", str(content.get("title", ""))):
         raise RuntimeError("Malayalam-only check failed: video title is not in Malayalam script.")
     content["hashtags"] = content.get("hashtags") or ["Christian", "Prayer", "Faith"]
     content["video_query"] = content.get("video_query") or "nature sunrise"
@@ -243,9 +243,9 @@ def draw_centered(image, text, lang, size, y_center, band=False):
 def render_caption(text, lang, reference, path):
     image = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     if reference:
-        draw_centered(image, reference, "English", 42, 0.16)
+        draw_centered(image, reference, "Malayalam", 42, 0.16)
     draw_centered(image, text, lang, 60, 0.53, band=True)
-    draw_centered(image, CHANNEL, "English", 35, 0.93)
+    draw_centered(image, CHANNEL, "Malayalam", 35, 0.93)
     image.save(path)
 
 
@@ -442,15 +442,15 @@ def run_short(state):
     video_path = WORK / "devotional_short.mp4"
     build_short(content, lang, video_path)
     tags = [str(tag).strip("# ") for tag in content["hashtags"]]
-    tags += ["Christian", "Bible verse", "Prayer", CHANNEL]
+    tags += ["ക്രിസ്തീയ ധ്യാനം", "ബൈബിൾ വചനം", "പ്രാർത്ഥന", "വിശ്വാസം", CHANNEL]
     hashtags = " ".join("#" + re.sub(r"\s+", "", str(tag).lstrip("#")) for tag in content["hashtags"][:4])
     description = (
         f'{content["title"]}\n\n{content["reference"]}\n\n{content["spoken"]}\n\n'
-        f"Original devotional reflection with AI-assisted narration.\n\n"
+        f"യേശുക്രിസ്തുവിന്റെ സ്നേഹവും സമാധാനവും പങ്കുവയ്ക്കുന്ന ഒരു ചെറിയ ധ്യാനം.\n\n"
         f"{hashtags} #ChristianMelodyHub #Shorts"
     )
     video_id = upload_video(
-        video_path, f'{content["title"]} | {lang} {kind.title()} #Shorts',
+        video_path, f'{content["title"]} #Shorts',
         description, tags, category="22",
     )
     state["refs"].append(content["reference"])
@@ -487,7 +487,7 @@ def run_song(state):
     for index, line in enumerate(lyric_lines):
         frame = make_gradient((1920, 1080))
         draw_centered(frame, line, lang, 68, 0.46, band=True)
-        draw_centered(frame, CHANNEL, "English", 34, 0.92)
+        draw_centered(frame, CHANNEL, "Malayalam", 34, 0.92)
         frame_path = concat_dir / f"{index:04}.jpg"
         frame.save(frame_path, quality=94)
         manifest += [f"file '{frame_path.resolve()}'", f"duration {seconds_per_line:.3f}"]
@@ -504,16 +504,16 @@ def run_song(state):
     thumbnail = WORK / "song_thumbnail.jpg"
     thumb = make_gradient((1280, 720))
     draw_centered(thumb, title, lang, 78, 0.48, band=True)
-    draw_centered(thumb, CHANNEL, "English", 34, 0.90)
+    draw_centered(thumb, CHANNEL, "Malayalam", 34, 0.90)
     thumb.save(thumbnail, quality=94)
     desc = (
         f"{title}\n\n" + "\n".join(lyric_lines)
-        + "\n\nOriginal worship song. AI-assisted lyric-video production.\n"
-        "#ChristianWorship #WorshipSongs #ChristianMelodyHub"
+        + "\n\nമലയാളം ക്രിസ്തീയ ആരാധനാഗാനം.\n"
+        "#ക്രിസ്തീയഗാനം #ആരാധനാഗാനം #ChristianMelodyHub"
     )
     video_id = upload_video(
-        video, f"{title} | Original Christian Worship | {CHANNEL}",
-        desc, ["Christian songs", "Christian worship", "Gospel", CHANNEL],
+        video, f"{title} | {CHANNEL}",
+        desc, ["ക്രിസ്തീയ ഗാനങ്ങൾ", "ആരാധനാഗാനങ്ങൾ", "സുവിശേഷഗാനങ്ങൾ", CHANNEL],
         category="10", thumbnail=thumbnail,
     )
     # Move the pair only after YouTube confirms the upload succeeded.
