@@ -41,26 +41,42 @@ acoustic guitar, gentle strings and worship drums. It must be sung, not spoken.
     url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
     payload = {"contents": [{"parts": [{"text": prompt}]}],
                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}}
+    api_key = os.environ["GEMINI_API_KEY"]
+    retryable_statuses = {429, 500, 502, 503, 504}
     response = None
-    retryable_statuses = {500, 502, 503, 504}
-    for attempt in range(1, 5):
+    for attempt in range(1, 6):
+        print(f"Calling Gemini API (attempt {attempt}/5)...", flush=True)
         try:
-            response = requests.post(
-                url, params={"key": os.environ["GEMINI_API_KEY"]},
-                json=payload, timeout=120)
-            if response.status_code not in retryable_statuses:
-                response.raise_for_status()
-                break
-            if attempt == 4:
-                response.raise_for_status()
-        except requests.RequestException:
-            if attempt == 4 or (response is not None and response.status_code not in retryable_statuses):
-                raise
-            wait_seconds = min(8 * (2 ** (attempt - 1)), 60)
-            print(f"Gemini temporarily unavailable (attempt {attempt}/4). Retrying in {wait_seconds}s...")
-            time.sleep(wait_seconds)
+            candidate = requests.post(
+                url, params={"key": api_key}, json=payload, timeout=120)
+        except requests.RequestException as exc:
+            if attempt == 5:
+                raise RuntimeError(f"Gemini network request failed after 5 attempts: {exc}") from exc
+            delay = min(10 * (2 ** (attempt - 1)), 80)
+            print(f"Gemini network error: {exc}. Retrying in {delay}s.", flush=True)
+            time.sleep(delay)
+            continue
+
+        if candidate.ok:
+            response = candidate
+            break
+
+        if candidate.status_code not in retryable_statuses or attempt == 5:
+            detail = candidate.text[:1200]
+            raise RuntimeError(
+                f"Gemini API returned HTTP {candidate.status_code} after {attempt} attempt(s): {detail}"
+            )
+
+        delay = min(10 * (2 ** (attempt - 1)), 80)
+        print(
+            f"Gemini returned HTTP {candidate.status_code}. "
+            f"Retrying in {delay}s (attempt {attempt}/5).",
+            flush=True
+        )
+        time.sleep(delay)
+
     if response is None:
-        raise RuntimeError("Gemini request did not return a response")
+        raise RuntimeError("Gemini did not return a successful response after 5 attempts.")
     data = json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
     if not data.get("title") or not data.get("lyrics") or not data.get("music_prompt"):
         raise RuntimeError("Gemini returned incomplete song data")
