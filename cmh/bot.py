@@ -25,7 +25,7 @@ DONE = ROOT / "done"
 ASSETS_MUSIC = ROOT / "assets" / "music"
 JOB = os.getenv("JOB", "short").lower()
 MODE = os.getenv("MODE", "test").lower()
-LANGS = [x.strip() for x in os.getenv("LANGS", "English,Malayalam").split(",") if x.strip()]
+LANGS = ["Malayalam"]  # Christian Melody Hub content is Malayalam-only
 GEMINI_MODELS = [x.strip() for x in os.getenv(
     "GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash"
 ).split(",") if x.strip()]
@@ -152,7 +152,7 @@ Do not copy songs or copyrighted text. Scripture may be paraphrased; do not fabr
 No promises of guaranteed healing, wealth, or outcomes.
 Avoid these recently used Bible references: {state["refs"][-30:]}
 Return only JSON:
-{{"title":"short title in English, max 55 characters",
+{{"title":"short title in natural Malayalam script, max 55 characters",
 "reference":"accurate Bible reference or empty string",
 "spoken":"40-55 words in {lang}",
 "hashtags":["five short hashtags without #"],
@@ -163,6 +163,10 @@ Return only JSON:
         if not str(content.get(key, "")).strip():
             raise RuntimeError(f"Gemini returned no {key}")
     content["reference"] = str(content.get("reference") or "")
+    if not re.search(r"[\\u0d00-\\u0d7f]", str(content.get("spoken", ""))):
+        raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
+    if not re.search(r"[\\u0d00-\\u0d7f]", str(content.get("title", ""))):
+        raise RuntimeError("Malayalam-only check failed: video title is not in Malayalam script.")
     content["hashtags"] = content.get("hashtags") or ["Christian", "Prayer", "Faith"]
     content["video_query"] = content.get("video_query") or "nature sunrise"
     return lang, kind, content
@@ -471,7 +475,9 @@ def run_song(state):
     if not lyric_lines:
         raise RuntimeError("Lyrics file needs a title on line 1 and lyrics below it.")
     language_text = " ".join(lyric_lines)
-    lang = "Malayalam" if re.search(r"[\u0d00-\u0d7f]", language_text) else "English"
+    if not re.search(r"[\u0d00-\u0d7f]", language_text):
+        raise RuntimeError("Malayalam-only check failed: song lyrics must contain Malayalam script. Audio and lyrics left in inbox.")
+    lang = "Malayalam"
     total = media_duration(mp3_path)
     concat_dir = WORK / "song_frames"
     shutil.rmtree(concat_dir, ignore_errors=True)
