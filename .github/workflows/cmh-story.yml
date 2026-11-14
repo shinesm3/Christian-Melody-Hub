@@ -40,6 +40,7 @@ jobs:
           MODE: test
           PYTHONUNBUFFERED: "1"
           VOICE_ENGINE: indicf5
+          REQUIRE_CLONE: "1"
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -86,11 +87,11 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: bible-story-debug-${{ github.run_id }}
+          name: story-video-debug-${{ github.run_id }}
           path: |
             work_story/story.mp4
             work_story/thumb.jpg
             work_story/aud*.wav
             work_story/ref.wav
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 2
