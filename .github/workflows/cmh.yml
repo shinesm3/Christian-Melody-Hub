@@ -106,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: christian-melody-hub-female-malayalam-voice-preview
-          path: christian_melody_hub_female_voice_preview.mp3
+          path: cmh/christian_melody_hub_female_voice_preview.mp3
           if-no-files-found: error
           retention-days: 7
 
