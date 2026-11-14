@@ -127,7 +127,10 @@ def fetch_image(prompt, out):
                                           "nologo": "true", "model": "flux"}, headers=headers, timeout=180)
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
                 data = r.content; break
-            print("Pollinations", r.status_code)
+            print("Pollinations", r.status_code, flush=True)
+            if r.status_code in (401, 402, 403):
+                print("Pollinations access unavailable; switching to Pixabay fallback.", flush=True)
+                break
         except Exception as e:
             print("Pollinations error:", e)
         time.sleep(6 * (attempt + 1))
@@ -214,10 +217,11 @@ class Narrator:
     def __init__(self):
         self.use_clone = ENGINE == "indicf5"; self.model = None
         if self.use_clone:
-            # Never silently substitute a different voice in this approved-clone workflow.
             self._load()
+        elif ENGINE == "edge":
+            print("Using Edge Malayalam neural voice for this pipeline test.", flush=True)
         else:
-            raise RuntimeError("For this test, VOICE_ENGINE must be set to indicf5.")
+            raise RuntimeError(f"Unsupported VOICE_ENGINE: {ENGINE}")
 
     def _load(self):
         from huggingface_hub import login
@@ -235,6 +239,11 @@ class Narrator:
         self.model = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True, revision=REV)
 
     def speak(self, text, out):
+        if not self.use_clone:
+            mp3 = WORK / "edge.mp3"
+            asyncio.run(_tts(text, VOICE_ML, str(mp3)))
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out])
+            return duration(out)
         if self.use_clone:
             try:
                 import numpy as np, soundfile as sf
