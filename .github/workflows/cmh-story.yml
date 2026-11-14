@@ -18,23 +18,11 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.11"
       - name: Install FFmpeg and Malayalam fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig
-      - name: Cache IndicF5 model
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: ${{ runner.os }}-indicf5-fb652a96e508091045890dae5bb99fe511facbcf
-      - name: Install IndicF5 voice dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install git+https://github.com/ai4bharat/IndicF5.git
-          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
-          pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
       - name: Install story video dependencies
         run: pip install requests pillow edge-tts google-api-python-client google-auth
       - name: Validate Python syntax
@@ -49,9 +37,6 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
-          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
@@ -62,7 +47,7 @@ jobs:
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
-          git add cmh/story_state.json
+          if [ -f cmh/story_state.json ]; then git add cmh/story_state.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update Bible story progress"
             git pull --rebase
