@@ -71,7 +71,7 @@ jobs:
           local = json.loads(local_path.read_text())
           remote = json.loads(Path("/tmp/remote_chapter_state.json").read_text())
           local["i"] = max(int(local.get("i", 0)), int(remote.get("i", 0)))
-          local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\\n")
+          local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\n")
           PY
             fi
             git add cmh/chapter_state.json
