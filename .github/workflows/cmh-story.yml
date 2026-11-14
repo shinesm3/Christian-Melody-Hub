@@ -1,12 +1,12 @@
 name: CMH Bible Story - Public Every 2 Hours
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    - cron: '0 1-23/2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: christian-melody-hub-publishing
+  group: christian-melody-hub-bible
   cancel-in-progress: false
 jobs:
   story:
