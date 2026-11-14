@@ -49,7 +49,7 @@ jobs:
           pip install -r cmh/requirements.txt
 
       - name: Install IndicF5 voice dependencies
-        if: inputs.job == 'short'
+        if: github.event_name == 'schedule' || inputs.job == 'short'
         run: |
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
