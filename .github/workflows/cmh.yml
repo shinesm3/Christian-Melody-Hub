@@ -49,7 +49,7 @@ jobs:
           pip install -r cmh/requirements.txt
 
       - name: Install IndicF5 voice dependencies
-        if: github.event_name == 'schedule' || inputs.job == 'short'
+        if: github.event_name == 'schedule' || inputs.job == 'short' || inputs.job == 'voice-preview'
         run: |
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
@@ -94,19 +94,22 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python cmh/bot.py
 
-      - name: Generate female Malayalam voice preview
+      - name: Generate IndicF5 cloned Malayalam voice preview
         if: inputs.job == 'voice-preview'
         env:
           JOB: voice-preview
-          VOICE_ML: ml-IN-SobhanaNeural
+          VOICE_ENGINE: indicf5
+          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
+          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python cmh/bot.py
 
-      - name: Upload voice preview artifact
+      - name: Upload IndicF5 voice preview artifact
         if: inputs.job == 'voice-preview'
         uses: actions/upload-artifact@v4
         with:
-          name: christian-melody-hub-female-malayalam-voice-preview
-          path: cmh/christian_melody_hub_female_voice_preview.mp3
+          name: christian-melody-hub-indicf5-voice-preview
+          path: cmh/christian_melody_hub_indicf5_voice_preview.mp3
           if-no-files-found: error
           retention-days: 7
 
