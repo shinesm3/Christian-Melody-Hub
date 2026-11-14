@@ -1,4 +1,4 @@
-"""Transcribe the private Malayalam voice-reference recording via Groq Whisper.
+"""Transcribe the private voice-reference recording with Groq Whisper.
 
 The audio is supplied as a GitHub Actions secret (base64), never committed to the repo.
 The resulting transcript is stored only as a short-lived Actions artifact.
@@ -15,14 +15,31 @@ AUDIO_B64 = os.getenv("VOICE_REFERENCE_BASE64")
 OUTPUT = Path("cmh/voice_reference_transcript.txt")
 
 
+def transcribe(audio_path: str, model: str) -> dict:
+    with open(audio_path, "rb") as audio:
+        response = requests.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {API_KEY}"},
+            data={
+                "model": model,
+                "response_format": "verbose_json",
+                "temperature": "0",
+            },
+            files={"file": ("voice_reference.ogg", audio, "audio/ogg")},
+            timeout=180,
+        )
+    if not response.ok:
+        raise RuntimeError(
+            f"Groq transcription failed: HTTP {response.status_code}: {response.text[:1000]}"
+        )
+    return response.json()
+
+
 def main():
     if not API_KEY:
         raise RuntimeError("Missing GROQ_API_KEY repository secret.")
     if not AUDIO_B64:
-        raise RuntimeError(
-            "Missing VOICE_REFERENCE_BASE64 repository secret. "
-            "Add your OGG recording encoded as base64 in GitHub Actions secrets."
-        )
+        raise RuntimeError("Missing VOICE_REFERENCE_BASE64 repository secret.")
 
     try:
         audio_bytes = base64.b64decode(AUDIO_B64, validate=True)
@@ -34,30 +51,23 @@ def main():
     with tempfile.NamedTemporaryFile(suffix=".ogg") as audio_file:
         audio_file.write(audio_bytes)
         audio_file.flush()
-        with open(audio_file.name, "rb") as audio:
-            response = requests.post(
-                "https://api.groq.com/openai/v1/audio/transcriptions",
-                headers={"Authorization": f"Bearer {API_KEY}"},
-                data={
-                    "model": "whisper-large-v3-turbo",
-                    "language": "ml",
-                    "response_format": "json",
-                    "temperature": "0",
-                },
-                files={"file": ("voice_reference.ogg", audio, "audio/ogg")},
-                timeout=180,
-            )
-    if not response.ok:
-        raise RuntimeError(
-            f"Groq transcription failed: HTTP {response.status_code}: {response.text[:1000]}"
-        )
+        # Auto-detect the spoken language instead of forcing Malayalam.
+        result = transcribe(audio_file.name, "whisper-large-v3")
+        transcript = str(result.get("text") or "").strip()
 
-    transcript = str(response.json().get("text", "")).strip()
-    if not transcript:
-        raise RuntimeError("Transcription returned empty text.")
+        if not transcript:
+            detected = result.get("language", "unknown")
+            duration = result.get("duration", "unknown")
+            raise RuntimeError(
+                "Groq returned an empty transcript even with language auto-detection. "
+                f"Detected language: {detected}; audio duration: {duration}s. "
+                "Check that the recording contains clear, audible speech."
+            )
+
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(transcript + "\n", encoding="utf-8")
-    print("Malayalam voice-reference transcription completed.")
+    print("Voice-reference transcription completed.")
+    print(f"Detected language: {result.get('language', 'not reported')}")
     print(f"Transcript saved to {OUTPUT}; inspect it before using it for voice cloning.")
 
 
