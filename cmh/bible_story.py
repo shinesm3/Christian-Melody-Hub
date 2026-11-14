@@ -414,7 +414,7 @@ def main():
             f'{c["summary"]}\n\n{c.get("lesson", "")}\n\n'
             "A clear, chapter-by-chapter explanation in simple Malayalam. "
             "Retold in our own words. Narration and illustrations are AI-assisted.\n\n" + hashtags)
-    upload_retry(out, f'Episode {episode:04d} | {c["title_en"]} | {c["title_ml"]}', desc, tags, th)
+    upload_retry(out, f'Episode {episode:04d} | {c["reference"]} | {c["title_en"]}', desc, tags, th)
     st["series"] = "Complete 66-book Bible, chapter by chapter"
     st["i"] = i + 1
     st["last_reference"] = c["reference"]
