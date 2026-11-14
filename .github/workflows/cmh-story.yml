@@ -9,6 +9,7 @@ concurrency:
 jobs:
   story:
     runs-on: ubuntu-latest
+      timeout-minutes: 180
     timeout-minutes: 150
     env:
       VOICE_ENGINE: indicf5
@@ -82,3 +83,12 @@ jobs:
               git push || echo "Progress push skipped; video generation result is unaffected."
             fi
           fi
+
+      - name: Preserve rendered story video if upload fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-video
+          path: work_story/story.mp4
+          if-no-files-found: ignore
+          retention-days: 2
