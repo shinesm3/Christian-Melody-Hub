@@ -287,6 +287,67 @@ async def make_voice(text, voice, output_path, rate="-3%", pitch="+1Hz"):
     await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(output_path))
 
 
+
+def make_indicf5_voice(text, output_path):
+    """Generate Malayalam narration using the approved private IndicF5 voice reference."""
+    import base64
+    import tempfile
+    import numpy as np
+    import soundfile as sf
+
+    encoded = "".join(os.getenv("VOICE_REFERENCE_BASE64", "").split())
+    reference_text = os.getenv("VOICE_REFERENCE_TEXT", "").strip()
+    hf_token = os.getenv("HF_TOKEN", "").strip()
+    if not encoded or not reference_text or not hf_token:
+        raise RuntimeError(
+            "IndicF5 voice requires VOICE_REFERENCE_BASE64, VOICE_REFERENCE_TEXT, and HF_TOKEN."
+        )
+
+    encoded += "=" * (-len(encoded) % 4)
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except Exception as exc:
+        raise RuntimeError("VOICE_REFERENCE_BASE64 is not valid base64.") from exc
+    if not raw.startswith(b"OggS"):
+        raise RuntimeError("Expected the private OGG voice reference (OggS header).")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "reference.ogg"
+        reference_wav = Path(tmp) / "reference.wav"
+        source.write_bytes(raw)
+        run([
+            "ffmpeg", "-y", "-v", "error", "-i", str(source),
+            "-ac", "1", "-ar", "24000", "-af", "dynaudnorm",
+            "-c:a", "pcm_s16le", str(reference_wav),
+        ])
+
+        from huggingface_hub import login
+        login(token=hf_token, add_to_git_credential=False)
+        from transformers import AutoModel
+        model = AutoModel.from_pretrained(
+            "ai4bharat/IndicF5",
+            revision="fb652a96e508091045890dae5bb99fe511facbcf",
+            trust_remote_code=True,
+        )
+        generated = np.asarray(
+            model(text, ref_audio_path=str(reference_wav), ref_text=reference_text)
+        )
+        if generated.size == 0:
+            raise RuntimeError("IndicF5 returned empty narration audio.")
+        if generated.dtype == np.int16:
+            generated = generated.astype(np.float32) / 32768.0
+        else:
+            generated = generated.astype(np.float32)
+        generated = np.nan_to_num(generated)
+        wav_path = Path(tmp) / "narration.wav"
+        sf.write(str(wav_path), generated, samplerate=24000)
+        run([
+            "ffmpeg", "-y", "-v", "error", "-i", str(wav_path),
+            "-codec:a", "libmp3lame", "-b:a", "128k", str(output_path),
+        ])
+    print("Malayalam narration generated with approved IndicF5 voice.", flush=True)
+
+
 def run_voice_preview():
     sample = (
         "പ്രിയപ്പെട്ടവരേ, ജീവിതത്തിലെ ഓരോ നിമിഷത്തിലും ദൈവത്തിന്റെ സ്നേഹം നമ്മോടൊപ്പമുണ്ട്. "
@@ -328,7 +389,10 @@ def make_music(seconds, output_path):
 
 def build_short(content, lang, output_path):
     voice_path = WORK / "voice.mp3"
-    asyncio.run(make_voice(content["spoken"], VOICES[lang], voice_path))
+    if lang.lower() == "malayalam" and os.getenv("VOICE_ENGINE", "indicf5").lower() == "indicf5":
+        make_indicf5_voice(content["spoken"], voice_path)
+    else:
+        asyncio.run(make_voice(content["spoken"], VOICES[lang], voice_path))
     voice_seconds = media_duration(voice_path)
     total = voice_seconds + 2.0
 
