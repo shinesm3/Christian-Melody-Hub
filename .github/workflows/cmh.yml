@@ -20,7 +20,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: christian-melody-hub-publishing
+  group: christian-melody-hub-shorts
   cancel-in-progress: false
 
 jobs:
