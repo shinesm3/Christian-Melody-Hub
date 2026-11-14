@@ -56,33 +56,28 @@ jobs:
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
         run: python -u cmh/bible_story.py
-      - name: Save Bible story progress
+      - name: Save Bible chapter progress
         if: always()
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
-          if [ -f cmh/story_state.json ]; then
+          if [ -f cmh/chapter_state.json ]; then
             git fetch origin main
-            if git show origin/main:cmh/story_state.json > /tmp/remote_story_state.json 2>/dev/null; then
+            if git show origin/main:cmh/chapter_state.json > /tmp/remote_chapter_state.json 2>/dev/null; then
               python - <<'PY'
           import json
           from pathlib import Path
-          local_path = Path("cmh/story_state.json")
+          local_path = Path("cmh/chapter_state.json")
           local = json.loads(local_path.read_text())
-          remote = json.loads(Path("/tmp/remote_story_state.json").read_text())
+          remote = json.loads(Path("/tmp/remote_chapter_state.json").read_text())
           local["i"] = max(int(local.get("i", 0)), int(remote.get("i", 0)))
-          titles = list(remote.get("titles", []))
-          for title in local.get("titles", []):
-              if title not in titles:
-                  titles.append(title)
-          local["titles"] = titles
           local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\\n")
           PY
             fi
-            git add cmh/story_state.json
+            git add cmh/chapter_state.json
             if ! git diff --cached --quiet; then
-              git commit -m "Update Bible story progress"
-              git push || echo "Progress push skipped; video generation result is unaffected."
+              git commit -m "Update Bible chapter progress"
+              git push || echo "Chapter progress push skipped; video generation result is unaffected."
             fi
           fi
       - name: Preserve generated video and narration when a run fails
