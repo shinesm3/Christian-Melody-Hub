@@ -342,7 +342,7 @@ def upload(yt, path, title, desc, tags, thumb):
     body = {"snippet": {"title": title[:100], "description": desc[:4900], "tags": tags[:15], "categoryId": "27"},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": KIDS, "containsSyntheticMedia": True}}
     r = yt.videos().insert(part="snippet,status", body=body,
-                           media_body=MediaFileUpload(str(path), resumable=True, chunksize=-1)).execute()
+                           media_body=MediaFileUpload(str(path), resumable=True, chunksize=8 * 1024 * 1024)).execute(num_retries=5)
     try:
         yt.thumbnails().set(videoId=r["id"], media_body=MediaFileUpload(str(thumb))).execute()
     except Exception as e:
