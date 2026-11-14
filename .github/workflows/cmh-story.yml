@@ -58,9 +58,27 @@ jobs:
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
-          if [ -f cmh/story_state.json ]; then git add cmh/story_state.json; fi
-          if ! git diff --cached --quiet; then
-            git commit -m "Update Bible story progress"
-            git pull --rebase
-            git push
+          if [ -f cmh/story_state.json ]; then
+            git fetch origin main
+            if git show origin/main:cmh/story_state.json > /tmp/remote_story_state.json 2>/dev/null; then
+              python - <<'PY'
+          import json
+          from pathlib import Path
+          local_path = Path("cmh/story_state.json")
+          local = json.loads(local_path.read_text())
+          remote = json.loads(Path("/tmp/remote_story_state.json").read_text())
+          local["i"] = max(int(local.get("i", 0)), int(remote.get("i", 0)))
+          titles = list(remote.get("titles", []))
+          for title in local.get("titles", []):
+              if title not in titles:
+                  titles.append(title)
+          local["titles"] = titles
+          local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\\n")
+          PY
+            fi
+            git add cmh/story_state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update Bible story progress"
+              git push || echo "Progress push skipped; video generation result is unaffected."
+            fi
           fi
