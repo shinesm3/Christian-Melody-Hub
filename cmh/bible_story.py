@@ -349,8 +349,23 @@ def upload(yt, path, title, desc, tags, thumb):
         print("Thumbnail skipped:", e)
     print("Uploaded:", f"https://youtu.be/{r['id']}", f"({privacy})")
 
+def upload_retry(path, title, desc, tags, thumb):
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            print("Refreshing YouTube connection for upload attempt %d/3." % attempt, flush=True)
+            fresh_yt = youtube()
+            return upload(fresh_yt, path, title, desc, tags, thumb)
+        except Exception as e:
+            last_error = e
+            print("Upload attempt %d/3 failed: %s: %s" % (attempt, type(e).__name__, e), flush=True)
+            if attempt < 3:
+                time.sleep(20)
+    raise RuntimeError("Upload failed after 3 attempts. Video remains at %s: %s" % (path, last_error)) from last_error
+
+
 def main():
-    yt = youtube()                              # fail fast on a wrong channel
+    youtube()                                   # fail fast on a wrong channel before spending time rendering
     st = load(); i = st["i"]
     story = STORIES[i % len(STORIES)]; cycle = i // len(STORIES) + 1
     print("Story:", story, "| round", cycle, "| voice engine:", ENGINE)
@@ -369,7 +384,7 @@ def main():
     hashtags = " ".join("#" + re.sub(r"\W", "", t) for t in c.get("hashtags", [])[:3]) + " #BibleStory #Malayalam #ChristianMelodyHub"
     desc = (f'{c["title_en"]}\n{c["reference"]}\n\n{c["summary"]}\n\n{c.get("lesson", "")}\n\n'
             f"Retold in our own words. Narration and illustrations are AI-assisted.\n\n{hashtags}")
-    upload(yt, out, f'{c["title_en"]} | Malayalam Bible Story | {c["title_ml"]}', desc, tags, th)
+    upload_retry(out, f'{c["title_en"]} | Malayalam Bible Story | {c["title_ml"]}', desc, tags, th)
     st["titles"].append(c["title_en"]); st["i"] = i + 1
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
 
