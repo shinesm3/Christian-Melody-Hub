@@ -39,7 +39,7 @@ jobs:
         run: python -m py_compile cmh/bible_story.py
       - name: Generate and upload one Public Bible story
         env:
-          MODE: live
+          MODE: ${{ github.event_name == 'schedule' && 'live' || 'test' }}
           PYTHONUNBUFFERED: "1"
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
