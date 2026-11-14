@@ -10,7 +10,7 @@ from googleapiclient.http import MediaFileUpload
 CH = "Christian Melody Hub"
 ROOT = Path(__file__).parent
 WORK = Path("work_story"); shutil.rmtree(WORK, ignore_errors=True); WORK.mkdir()
-STATE = ROOT / "story_state.json"
+STATE = ROOT / "chapter_state.json"
 MODE = os.environ.get("MODE", "test")
 ENGINE = os.environ.get("VOICE_ENGINE", "edge")
 VOICE_ML = os.environ.get("VOICE_ML", "ml-IN-SobhanaNeural")
@@ -21,24 +21,33 @@ MODELS = os.environ.get("GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite
 W, H = 1920, 1080
 STYLE = ("children's storybook illustration, soft watercolor, warm colors, biblical setting, ancient Middle East, "
          "gentle expressions, no text, no watermark, wide cinematic 16:9, ")
-STORIES = [
- "Creation of the world (Genesis 1-2)", "Adam and Eve in the garden (Genesis 2-3)", "Cain and Abel (Genesis 4)",
- "Noah and the ark (Genesis 6-9)", "The Tower of Babel (Genesis 11)", "God calls Abraham (Genesis 12)",
- "Abraham and Isaac (Genesis 22)", "Jacob and Esau (Genesis 25-33)", "Joseph and his coat of many colors (Genesis 37-45)",
- "Baby Moses (Exodus 2)", "Moses and the burning bush (Exodus 3-4)", "The ten plagues and the Passover (Exodus 7-12)",
- "Crossing the Red Sea (Exodus 14)", "Manna and water in the desert (Exodus 16-17)", "The Ten Commandments (Exodus 19-20)",
- "The walls of Jericho (Joshua 6)", "Gideon and the 300 men (Judges 6-7)", "Samson (Judges 13-16)", "Ruth and Naomi (Ruth 1-4)",
- "Hannah and little Samuel (1 Samuel 1-3)", "David is chosen as king (1 Samuel 16)", "David and Goliath (1 Samuel 17)",
- "David and Jonathan (1 Samuel 18-20)", "Solomon asks for wisdom (1 Kings 3)", "Elijah and the ravens (1 Kings 17)",
- "Elijah on Mount Carmel (1 Kings 18)", "Elisha and the widow's oil (2 Kings 4)", "Naaman is healed (2 Kings 5)",
- "Jonah and the big fish (Jonah 1-4)", "Daniel in the lions' den (Daniel 6)", "Shadrach, Meshach and Abednego (Daniel 3)",
- "Queen Esther (Esther 1-10)", "The birth of Jesus (Luke 2)", "The wise men (Matthew 2)", "The boy Jesus in the temple (Luke 2)",
- "The baptism of Jesus (Matthew 3)", "Jesus calls the first disciples (Luke 5)", "Jesus turns water into wine (John 2)",
- "Jesus calms the storm (Mark 4)", "Jesus feeds five thousand (John 6)", "Jesus walks on water (Matthew 14)",
- "The Good Samaritan (Luke 10)", "The lost sheep (Luke 15)", "The prodigal son (Luke 15)", "Zacchaeus (Luke 19)",
- "Blind Bartimaeus (Mark 10)", "Jairus' daughter (Mark 5)", "Lazarus (John 11)", "Palm Sunday (Matthew 21)",
- "The Last Supper (Luke 22)", "The crucifixion (Luke 23)", "The resurrection (Luke 24)", "The road to Emmaus (Luke 24)",
- "Pentecost (Acts 2)", "Paul's conversion (Acts 9)", "Peter's escape from prison (Acts 12)", "Paul and Silas in prison (Acts 16)"]
+BIBLE_BOOKS = [
+    ("Genesis", 50), ("Exodus", 40), ("Leviticus", 27), ("Numbers", 36), ("Deuteronomy", 34),
+    ("Joshua", 24), ("Judges", 21), ("Ruth", 4), ("1 Samuel", 31), ("2 Samuel", 24),
+    ("1 Kings", 22), ("2 Kings", 25), ("1 Chronicles", 29), ("2 Chronicles", 36), ("Ezra", 10),
+    ("Nehemiah", 13), ("Esther", 10), ("Job", 42), ("Psalms", 150), ("Proverbs", 31),
+    ("Ecclesiastes", 12), ("Song of Solomon", 8), ("Isaiah", 66), ("Jeremiah", 52),
+    ("Lamentations", 5), ("Ezekiel", 48), ("Daniel", 12), ("Hosea", 14), ("Joel", 3),
+    ("Amos", 9), ("Obadiah", 1), ("Jonah", 4), ("Micah", 7), ("Nahum", 3),
+    ("Habakkuk", 3), ("Zephaniah", 3), ("Haggai", 2), ("Zechariah", 14), ("Malachi", 4),
+    ("Matthew", 28), ("Mark", 16), ("Luke", 24), ("John", 21), ("Acts", 28),
+    ("Romans", 16), ("1 Corinthians", 16), ("2 Corinthians", 13), ("Galatians", 6),
+    ("Ephesians", 6), ("Philippians", 4), ("Colossians", 4), ("1 Thessalonians", 5),
+    ("2 Thessalonians", 3), ("1 Timothy", 6), ("2 Timothy", 4), ("Titus", 3), ("Philemon", 1),
+    ("Hebrews", 13), ("James", 5), ("1 Peter", 5), ("2 Peter", 3), ("1 John", 5),
+    ("2 John", 1), ("3 John", 1), ("Jude", 1), ("Revelation", 22),
+]
+TOTAL_CHAPTERS = sum(chapters for _, chapters in BIBLE_BOOKS)
+
+def chapter_at(index):
+    if index < 0 or index >= TOTAL_CHAPTERS:
+        return None
+    for book, count in BIBLE_BOOKS:
+        if index < count:
+            return book, index + 1
+        index -= count
+    return None
+
 
 def sh(cmd):
     subprocess.run([str(c) for c in cmd], check=True)
@@ -85,29 +94,32 @@ def llm(prompt):
             print("Groq error:", e)
     raise SystemExit("All text models failed, try again later")
 
-def make_story(story, cycle):
-    extra = "" if cycle == 1 else (f"This story was told before. Tell it again from a different character's point of view "
-                                   f"and with a different lesson (round {cycle}).")
+def make_story(book, chapter, episode):
+    reference = f"{book} {chapter}"
     for _ in range(3):
-        c = llm(f"""You write Bible story videos for the YouTube channel {CH}, for families, in simple warm Malayalam (Malayalam script).
-Story: {story}. {extra}
-Retell it in your own words, faithful to the Bible, gentle and suitable for children. Do not copy any published Bible translation.
-Return JSON: {{"title_en": "English title, max 60 characters", "title_ml": "Malayalam title, max 40 characters",
-"reference": "Bible reference", "summary": "2 sentences in English", "lesson": "one sentence in Malayalam",
-"scenes": [{{"narration": "30 to 40 words in Malayalam", "image": "English description of the picture, no text, no close-up faces"}}],
-"hashtags": ["4 relevant words without #"]}}
-Exactly 5 scenes. The first scene introduces the story and the last gives the lesson.""")
+        c = llm(f"""You are a careful Bible storyteller creating a chapter-by-chapter Malayalam series for {CH}.
+This is episode {episode:04d} of a complete 66-book Bible journey.
+Exact passage to cover: {reference} ONLY. Do not retell a neighboring chapter or combine chapters.
+Explain the entire chapter faithfully, in your own words, in natural, simple Malayalam script that a beginner, child, or adult can understand.
+Be detailed but clear. Cover the chapter's important events, people, teachings, commands, promises, warnings, prayers, and changes in the passage. For poetry, wisdom, prophecy, genealogies, laws, or letters, explain the structure and meaning in plain language rather than inventing a dramatic story.
+Do not skip difficult or less familiar parts; explain names, customs, and context briefly when needed. Distinguish what the text says from explanation. Do not add events, dialogue, motives, or doctrine that are not supported by this chapter. If a chapter is mainly a list or law, make it understandable and explain why its parts matter.
+Do not copy any published Bible translation.
+Return valid JSON only with: title_en (clear English title, max 60 characters), title_ml (natural Malayalam title, max 55 characters), reference (exactly "{reference}"), summary (2-3 clear English sentences), lesson (2-3 simple Malayalam sentences), scenes (exactly 7 objects, each with narration and image), hashtags (4 relevant words without #).
+Each scene narration must be approximately 45-60 Malayalam words, substantial and explanatory. Across the seven scenes, cover the chapter from beginning to end in the correct order, without repeating points to fill space. Scene 1 introduces the chapter and context; scene 7 gives a faithful takeaway and transition where appropriate.
+Each image is an English visual description for a respectful, family-friendly biblical illustration, no text, no watermark, no close-up faces. For non-narrative chapters, use meaningful symbolic or contextual visuals.""")
         sc = c.get("scenes", [])
-        if len(sc) == 5 and all(
-            len(str(scene.get("narration", "")).split()) >= 15
-            and re.search(r"[\u0d00-\u0d7f]", str(scene.get("narration", "")))
+        if len(sc) == 7 and all(
+            len(str(scene.get("narration", "")).split()) >= 25
+            and re.search(r"[\\u0d00-\\u0d7f]", str(scene.get("narration", "")))
             and str(scene.get("image", "")).strip()
             for scene in sc
-        ) and c.get("title_en") and c.get("title_ml") and re.search(r"[\u0d00-\u0d7f]", c["title_ml"]):
-            c["scenes"] = sc[:5]
+        ) and c.get("title_en") and c.get("title_ml") and re.search(r"[\\u0d00-\\u0d7f]", c["title_ml"]):
+            c["scenes"] = sc[:7]
+            c["reference"] = reference
             return c
-        print("Story output was too thin, retrying")
-    raise SystemExit("Could not write the story. Nothing uploaded.")
+        print("Chapter output was incomplete or too brief; retrying")
+    raise SystemExit(f"Could not create a complete explanation for {reference}. Nothing uploaded.")
+
 
 # ---------- images ----------
 def cover(im, size):
@@ -375,13 +387,19 @@ def upload_retry(path, title, desc, tags, thumb):
 
 
 def main():
+    st = load()
+    i = int(st.get("i", 0))
+    selected = chapter_at(i)
+    if selected is None:
+        print("The complete 66-book Bible series is finished. No duplicate episode will be uploaded.")
+        return
+    book, chapter = selected
+    episode = i + 1
+    print(f"Episode {episode:04d}/{TOTAL_CHAPTERS}: {book} {chapter} | voice engine: {ENGINE}", flush=True)
     youtube()                                   # fail fast on a wrong channel before spending time rendering
-    st = load(); i = st["i"]
-    story = STORIES[i % len(STORIES)]; cycle = i // len(STORIES) + 1
-    print("Story:", story, "| round", cycle, "| voice engine:", ENGINE)
-    c = make_story(story, cycle)
-    if len(c.get("scenes", [])) != 5:
-        raise RuntimeError("Story must contain exactly 5 validated scenes. Nothing uploaded.")
+    c = make_story(book, chapter, episode)
+    if len(c.get("scenes", [])) != 7:
+        raise RuntimeError("Chapter episode must contain exactly 7 validated scenes. Nothing uploaded.")
     imgs = [fetch_image(s["image"], WORK / f"img{k}.png") for k, s in enumerate(c["scenes"])]
     nar = Narrator(); auds = []
     for k, s in enumerate(c["scenes"]):
@@ -390,13 +408,19 @@ def main():
     out = WORK / "story.mp4"
     assemble(c["scenes"], auds, imgs, out)
     th = WORK / "thumb.jpg"; thumbnail(imgs[0], c["title_ml"], th)
-    tags = [t for t in c.get("hashtags", [])] + ["Bible stories", "Malayalam Bible story", "Christian", c["reference"], CH]
-    hashtags = " ".join("#" + re.sub(r"\W", "", t) for t in c.get("hashtags", [])[:3]) + " #BibleStory #Malayalam #ChristianMelodyHub"
-    desc = (f'{c["title_en"]}\n{c["reference"]}\n\n{c["summary"]}\n\n{c.get("lesson", "")}\n\n'
-            f"Retold in our own words. Narration and illustrations are AI-assisted.\n\n{hashtags}")
-    upload_retry(out, f'{c["title_en"]} | Malayalam Bible Story | {c["title_ml"]}', desc, tags, th)
-    st["titles"].append(c["title_en"]); st["i"] = i + 1
+    tags = [t for t in c.get("hashtags", [])] + ["Bible stories", "Malayalam Bible explanation", "Christian", c["reference"], CH]
+    hashtags = " ".join("#" + re.sub(r"\\W", "", t) for t in c.get("hashtags", [])[:3]) + " #BibleChapter #Malayalam #ChristianMelodyHub"
+    desc = (f'Episode {episode:04d} of {TOTAL_CHAPTERS}\\n{c["title_en"]}\\n{c["reference"]}\\n\\n'
+            f'{c["summary"]}\\n\\n{c.get("lesson", "")}\\n\\n'
+            "A clear, chapter-by-chapter explanation in simple Malayalam. "
+            "Retold in our own words. Narration and illustrations are AI-assisted.\\n\\n" + hashtags)
+    upload_retry(out, f'Episode {episode:04d} | {c["title_en"]} | {c["title_ml"]}', desc, tags, th)
+    st["series"] = "Complete 66-book Bible, chapter by chapter"
+    st["i"] = i + 1
+    st["last_reference"] = c["reference"]
+    st["last_episode"] = episode
     STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
+
 
 if __name__ == "__main__":
     main()
