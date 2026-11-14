@@ -377,9 +377,9 @@ def run_voice_preview():
         "ഇന്നത്തെ ദിവസം വിശ്വാസത്തോടെയും പ്രത്യാശയോടെയും മുന്നോട്ട് പോകാം. "
         "കർത്താവ് നിങ്ങളെ അനുഗ്രഹിക്കട്ടെ."
     )
-    output = ROOT / "christian_melody_hub_female_voice_preview.mp3"
-    asyncio.run(make_voice(sample, VOICES["Malayalam"], output, rate="-3%", pitch="+1Hz"))
-    print(f"Female Malayalam voice preview generated: {output}", flush=True)
+    output = ROOT / "christian_melody_hub_indicf5_voice_preview.mp3"
+    make_indicf5_voice(sample, output)
+    print(f"IndicF5 cloned Malayalam voice preview generated: {output}", flush=True)
 
 
 def make_music(seconds, output_path):
