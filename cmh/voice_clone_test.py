@@ -83,6 +83,7 @@ def main() -> None:
         from transformers import AutoModel
         model = AutoModel.from_pretrained(
             "ai4bharat/IndicF5",
+            revision="fb652a96e508091045890dae5bb99fe511facbcf",
             trust_remote_code=True,
         )
         generated = model(test_text, ref_audio_path=str(reference_wav), ref_text=ref_text)
