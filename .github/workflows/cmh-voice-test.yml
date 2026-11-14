@@ -1,0 +1,52 @@
+name: CMH Voice Clone Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmh-private-voice-test
+  cancel-in-progress: false
+
+jobs:
+  clone-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install CPU-only PyTorch and IndicF5 dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install transformers==4.50.0 soundfile numpy huggingface_hub
+
+      - name: Generate short Malayalam voice sample
+        env:
+          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
+          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python cmh/voice_clone_test.py
+
+      - name: Upload generated voice sample
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmh-private-voice-test
+          path: cloned.mp3
+          if-no-files-found: ignore
+          retention-days: 1
