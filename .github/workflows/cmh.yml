@@ -20,7 +20,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: christian-melody-hub
+  group: christian-melody-hub-publishing
   cancel-in-progress: false
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
           pip install -r cmh/requirements.txt
 
       - name: Install IndicF5 voice dependencies
-        if: github.event_name == 'schedule' || inputs.job == 'short' || inputs.job == 'voice-preview'
+        if: inputs.job != 'voice-transcribe'
         run: |
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Generate and upload Unlisted content
+      - name: Generate and upload content
         if: inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe'
         env:
           JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 11 * * *' && 'song' || 'short') }}
