@@ -69,6 +69,8 @@ def load_state():
     state.setdefault("n", 0)
     state.setdefault("refs", [])
     state.setdefault("songs", [])
+    state.setdefault("titles", [])
+    state.setdefault("scripts", [])
     return state
 
 
@@ -144,13 +146,28 @@ def make_content(state):
     theme = THEMES[number % len(THEMES)]
     kind = ["reflection", "prayer", "blessing"][number % 3]
     script = "natural Malayalam script" if lang.lower() == "malayalam" else "natural English"
-    prompt = f"""
+    recent_titles = state.get("titles", [])[-100:]
+    recent_scripts = state.get("scripts", [])[-50:]
+    recent_refs = state.get("refs", [])[-50:]
+
+    def normalized(value):
+        return re.sub(r"\s+", "", str(value or "")).casefold()
+
+    used_titles = {normalized(x) for x in recent_titles}
+    used_scripts = {normalized(x) for x in recent_scripts}
+    last_error = None
+    for attempt in range(4):
+        prompt = f"""
 You create original, gentle Christian devotional YouTube Shorts for {CHANNEL}.
 Write one short {kind} about {theme} in {lang} ({script}).
 Keep spoken text 40-55 words, natural when read aloud, warm and non-denominational.
+Every output must be genuinely new. Do not reuse or lightly rewrite any title or spoken message below.
+Previously used titles: {recent_titles[-40:]}
+Previously used spoken messages (avoid repeating their ideas and wording): {recent_scripts[-20:]}
+Avoid these recently used Bible references: {recent_refs}
+This is uniqueness attempt {attempt + 1}; choose a fresh angle, wording, and practical takeaway.
 Do not copy songs or copyrighted text. Scripture may be paraphrased; do not fabricate a Bible quotation.
 No promises of guaranteed healing, wealth, or outcomes.
-Avoid these recently used Bible references: {state["refs"][-30:]}
 Return only JSON:
 {{"title":"short title in natural Malayalam script, max 55 characters",
 "reference":"accurate Bible reference or empty string",
@@ -158,20 +175,24 @@ Return only JSON:
 "hashtags":["five short hashtags written in Malayalam script, without #"],
 "video_query":"two or three English words for a nature video search"}}
 """
-    content = request_json(prompt)
-    for key in ("title", "spoken"):
-        if not str(content.get(key, "")).strip():
-            raise RuntimeError(f"Gemini returned no {key}")
-    content["reference"] = str(content.get("reference") or "")
-    if not re.search(r"[\u0d00-\u0d7f]", str(content.get("spoken", ""))):
-        raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
-    if not re.search(r"[\u0d00-\u0d7f]", str(content.get("title", ""))):
-        raise RuntimeError("Malayalam-only check failed: video title is not in Malayalam script.")
-    content["hashtags"] = [str(tag) for tag in (content.get("hashtags") or []) if re.search(r"[\u0d00-\u0d7f]", str(tag))][:5]
-    if not content["hashtags"]:
-        content["hashtags"] = ["ക്രിസ്തീയവിശ്വാസം", "പ്രാർത്ഥന", "ദൈവസ്നേഹം", "ബൈബിൾവചനം"]
-    content["video_query"] = content.get("video_query") or "nature sunrise"
-    return lang, kind, content
+        content = request_json(prompt)
+        for key in ("title", "spoken"):
+            if not str(content.get(key, "")).strip():
+                raise RuntimeError(f"Gemini returned no {key}")
+        content["reference"] = str(content.get("reference") or "")
+        if not re.search(r"[\u0d00-\u0d7f]", str(content.get("spoken", ""))):
+            raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
+        if not re.search(r"[\u0d00-\u0d7f]", str(content.get("title", ""))):
+            raise RuntimeError("Malayalam-only check failed: video title is not in Malayalam script.")
+        if normalized(content["title"]) in used_titles or normalized(content["spoken"]) in used_scripts:
+            last_error = "Generated title or narration duplicates previously published content."
+            continue
+        content["hashtags"] = [str(tag) for tag in (content.get("hashtags") or []) if re.search(r"[\u0d00-\u0d7f]", str(tag))][:5]
+        if not content["hashtags"]:
+            content["hashtags"] = ["ക്രിസ്തീയവിശ്വാസം", "പ്രാർത്ഥന", "ദൈവസ്നേഹം", "ബൈബിൾവചനം"]
+        content["video_query"] = content.get("video_query") or "nature sunrise"
+        return lang, kind, content
+    raise RuntimeError(last_error or "Could not generate unique devotional content after four attempts.")
 
 
 def font(lang, size):
@@ -533,6 +554,10 @@ def run_short(state):
         description, tags, category="22",
     )
     state["refs"].append(content["reference"])
+    state.setdefault("titles", []).append(content["title"])
+    state.setdefault("scripts", []).append(content["spoken"])
+    state["titles"] = state["titles"][-100:]
+    state["scripts"] = state["scripts"][-50:]
     state["n"] += 1
     print(f"Devotional Short complete: {video_id}", flush=True)
 
