@@ -110,10 +110,10 @@ Each image is an English visual description for a respectful, family-friendly bi
         sc = c.get("scenes", [])
         if len(sc) == 7 and all(
             len(str(scene.get("narration", "")).split()) >= 25
-            and re.search(r"[\\u0d00-\\u0d7f]", str(scene.get("narration", "")))
+            and re.search(r"[\u0d00-\u0d7f]", str(scene.get("narration", "")))
             and str(scene.get("image", "")).strip()
             for scene in sc
-        ) and c.get("title_en") and c.get("title_ml") and re.search(r"[\\u0d00-\\u0d7f]", c["title_ml"]):
+        ) and c.get("title_en") and c.get("title_ml") and re.search(r"[\u0d00-\u0d7f]", c["title_ml"]):
             c["scenes"] = sc[:7]
             c["reference"] = reference
             return c
@@ -409,11 +409,11 @@ def main():
     assemble(c["scenes"], auds, imgs, out)
     th = WORK / "thumb.jpg"; thumbnail(imgs[0], c["title_ml"], th)
     tags = [t for t in c.get("hashtags", [])] + ["Bible stories", "Malayalam Bible explanation", "Christian", c["reference"], CH]
-    hashtags = " ".join("#" + re.sub(r"\\W", "", t) for t in c.get("hashtags", [])[:3]) + " #BibleChapter #Malayalam #ChristianMelodyHub"
-    desc = (f'Episode {episode:04d} of {TOTAL_CHAPTERS}\\n{c["title_en"]}\\n{c["reference"]}\\n\\n'
-            f'{c["summary"]}\\n\\n{c.get("lesson", "")}\\n\\n'
+    hashtags = " ".join("#" + re.sub(r"\W", "", t) for t in c.get("hashtags", [])[:3]) + " #BibleChapter #Malayalam #ChristianMelodyHub"
+    desc = (f'Episode {episode:04d} of {TOTAL_CHAPTERS}\n{c["title_en"]}\n{c["reference"]}\n\n'
+            f'{c["summary"]}\n\n{c.get("lesson", "")}\n\n'
             "A clear, chapter-by-chapter explanation in simple Malayalam. "
-            "Retold in our own words. Narration and illustrations are AI-assisted.\\n\\n" + hashtags)
+            "Retold in our own words. Narration and illustrations are AI-assisted.\n\n" + hashtags)
     upload_retry(out, f'Episode {episode:04d} | {c["title_en"]} | {c["title_ml"]}', desc, tags, th)
     st["series"] = "Complete 66-book Bible, chapter by chapter"
     st["i"] = i + 1
