@@ -15,6 +15,7 @@ MODE = os.environ.get("MODE", "test")
 ENGINE = os.environ.get("VOICE_ENGINE", "edge")
 VOICE_ML = os.environ.get("VOICE_ML", "ml-IN-SobhanaNeural")
 KIDS = os.environ.get("MADE_FOR_KIDS", "false").lower() == "true"
+REQUIRE_CLONE = os.environ.get("REQUIRE_CLONE", "1") == "1"
 REV = os.environ.get("INDICF5_REV", "fb652a96e508091045890dae5bb99fe511facbcf")
 MODELS = os.environ.get("GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash").split(",")
 W, H = 1920, 1080
@@ -93,17 +94,17 @@ Story: {story}. {extra}
 Retell it in your own words, faithful to the Bible, gentle and suitable for children. Do not copy any published Bible translation.
 Return JSON: {{"title_en": "English title, max 60 characters", "title_ml": "Malayalam title, max 40 characters",
 "reference": "Bible reference", "summary": "2 sentences in English", "lesson": "one sentence in Malayalam",
-"scenes": [{{"narration": "45 to 60 words in Malayalam", "image": "English description of the picture, no text, no close-up faces"}}],
+"scenes": [{{"narration": "30 to 40 words in Malayalam", "image": "English description of the picture, no text, no close-up faces"}}],
 "hashtags": ["4 relevant words without #"]}}
-Exactly 9 scenes. The first scene introduces the story and the last gives the lesson.""")
+Exactly 5 scenes. The first scene introduces the story and the last gives the lesson.""")
         sc = c.get("scenes", [])
-        if len(sc) == 9 and all(
+        if len(sc) == 5 and all(
             len(str(scene.get("narration", "")).split()) >= 15
             and re.search(r"[\u0d00-\u0d7f]", str(scene.get("narration", "")))
             and str(scene.get("image", "")).strip()
             for scene in sc
         ) and c.get("title_en") and c.get("title_ml") and re.search(r"[\u0d00-\u0d7f]", c["title_ml"]):
-            c["scenes"] = sc
+            c["scenes"] = sc[:5]
             return c
         print("Story output was too thin, retrying")
     raise SystemExit("Could not write the story. Nothing uploaded.")
@@ -217,9 +218,17 @@ class Narrator:
     def __init__(self):
         self.use_clone = ENGINE == "indicf5"; self.model = None
         if self.use_clone:
-            self._load()
+            try:
+                self._load()
+            except Exception as e:
+                if REQUIRE_CLONE:
+                    raise SystemExit(f"Voice clone unavailable and no other voice is allowed. Nothing uploaded: {e}") from e
+                print("Voice clone unavailable, using the standard voice:", e, flush=True)
+                self.use_clone = False
         elif ENGINE == "edge":
-            print("Using Edge Malayalam neural voice for this pipeline test.", flush=True)
+            if REQUIRE_CLONE:
+                raise SystemExit("Clone-only mode is enabled, but VOICE_ENGINE is not indicf5. Nothing uploaded.")
+            print("Using Edge Malayalam neural voice because REQUIRE_CLONE=0.", flush=True)
         else:
             raise RuntimeError(f"Unsupported VOICE_ENGINE: {ENGINE}")
 
@@ -239,11 +248,6 @@ class Narrator:
         self.model = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True, revision=REV)
 
     def speak(self, text, out):
-        if not self.use_clone:
-            mp3 = WORK / "edge.mp3"
-            asyncio.run(_tts(text, VOICE_ML, str(mp3)))
-            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out])
-            return duration(out)
         if self.use_clone:
             try:
                 import numpy as np, soundfile as sf
@@ -256,9 +260,15 @@ class Narrator:
                 d = duration(out)
                 if 3 < d < 150:
                     return d
-                raise RuntimeError("Cloned narration duration was outside the expected range.")
+                raise RuntimeError(f"cloned audio length looked wrong ({d:.1f}s)")
             except Exception as e:
-                raise RuntimeError(f"IndicF5 cloned narration failed; refusing to substitute another voice: {e}") from e
+                if REQUIRE_CLONE:
+                    raise SystemExit(f"Voice clone failed and no other voice is allowed. Nothing uploaded: {e}") from e
+                print("Clone failed for this scene, using the standard voice:", e, flush=True)
+        mp3 = WORK / "edge.mp3"
+        asyncio.run(_tts(text, VOICE_ML, str(mp3)))
+        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", out])
+        return duration(out)
 
 def make_music(total, out):
     fade = f"afade=t=in:d=3,afade=t=out:st={max(total - 3, 0):.2f}:d=3"
@@ -370,8 +380,8 @@ def main():
     story = STORIES[i % len(STORIES)]; cycle = i // len(STORIES) + 1
     print("Story:", story, "| round", cycle, "| voice engine:", ENGINE)
     c = make_story(story, cycle)
-    if len(c.get("scenes", [])) != 9:
-        raise RuntimeError("Story must contain exactly 9 validated scenes. Nothing uploaded.")
+    if len(c.get("scenes", [])) != 5:
+        raise RuntimeError("Story must contain exactly 5 validated scenes. Nothing uploaded.")
     imgs = [fetch_image(s["image"], WORK / f"img{k}.png") for k, s in enumerate(c["scenes"])]
     nar = Narrator(); auds = []
     for k, s in enumerate(c["scenes"]):
