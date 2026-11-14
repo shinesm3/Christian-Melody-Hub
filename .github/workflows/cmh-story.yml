@@ -9,8 +9,7 @@ concurrency:
 jobs:
   story:
     runs-on: ubuntu-latest
-      timeout-minutes: 180
-    timeout-minutes: 150
+    timeout-minutes: 180
     env:
       VOICE_ENGINE: indicf5
     steps:
@@ -83,12 +82,15 @@ jobs:
               git push || echo "Progress push skipped; video generation result is unaffected."
             fi
           fi
-
-      - name: Preserve rendered story video if upload fails
+      - name: Preserve generated video and narration when a run fails
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: story-video
-          path: work_story/story.mp4
+          name: bible-story-debug-${{ github.run_id }}
+          path: |
+            work_story/story.mp4
+            work_story/thumb.jpg
+            work_story/aud*.wav
+            work_story/ref.wav
           if-no-files-found: ignore
-          retention-days: 2
+          retention-days: 7
