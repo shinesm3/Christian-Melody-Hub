@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: cmh-bible-story
+  group: christian-melody-hub-publishing
   cancel-in-progress: false
 jobs:
   story:
