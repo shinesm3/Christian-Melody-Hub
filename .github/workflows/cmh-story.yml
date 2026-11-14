@@ -1,5 +1,7 @@
-name: CMH Bible Story - Manual Unlisted Test
+name: CMH Bible Story - Public Every 2 Hours
 on:
+  schedule:
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,9 +37,9 @@ jobs:
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
       - name: Validate Python syntax
         run: python -m py_compile cmh/bible_story.py
-      - name: Generate and upload one Unlisted Bible story
+      - name: Generate and upload one Public Bible story
         env:
-          MODE: test
+          MODE: live
           PYTHONUNBUFFERED: "1"
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
