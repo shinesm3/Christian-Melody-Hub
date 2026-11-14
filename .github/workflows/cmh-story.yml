@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      VOICE_ENGINE: indicf5
+      VOICE_ENGINE: edge
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,7 +42,8 @@ jobs:
       - name: Generate and upload one Unlisted Bible story
         env:
           MODE: test
-          VOICE_ENGINE: indicf5
+          PYTHONUNBUFFERED: "1"
+          VOICE_ENGINE: edge
           MADE_FOR_KIDS: "false"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -55,7 +56,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
-        run: python cmh/bible_story.py
+        run: python -u cmh/bible_story.py
       - name: Save Bible story progress
         if: always()
         run: |
