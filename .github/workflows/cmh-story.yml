@@ -22,13 +22,14 @@ jobs:
         id: date
         shell: bash
         run: |
+          today="$(TZ=Asia/Kolkata date +%F)"
           day="$(TZ=Asia/Kolkata date +%d)"
-          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || { [ "$day" -ge 22 ] && [ "$day" -le 28 ]; }; then
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || { [[ "$today" > "2026-11-30" || "$today" == "2026-11-30" ]] && [ "$day" -ge 22 ] && [ "$day" -le 28 ]; }; then
             echo "run_episode=true" >> "$GITHUB_OUTPUT"
-            echo "Fourth Sunday (or manual run): episode generation is allowed."
+            echo "Fourth Sunday on/after 1 December 2026 (or manual run): episode generation is allowed."
           else
             echo "run_episode=false" >> "$GITHUB_OUTPUT"
-            echo "Not the fourth Sunday in India; skipping the expensive episode job."
+            echo "Bible episode is paused until 1 December 2026 or this is not the fourth Sunday in India; skipping the expensive episode job."
           fi
 
   story:
