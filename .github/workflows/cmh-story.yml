@@ -1,7 +1,9 @@
-name: CMH Bible Story - Manual Publishing
+name: CMH Bible Story - Monthly Public Episode
 
 on:
-  # Keep Bible Story available on demand; Morning Blessing remains the daily upload.
+  schedule:
+    # One automatically published public Bible Story episode on the 4th Sunday monthly at 19:00 IST.
+    - cron: "30 13 22-28 * 0"
   workflow_dispatch:
 
 permissions:
@@ -47,7 +49,7 @@ jobs:
         run: python -m py_compile cmh/bible_story.py
       - name: Generate and upload one Bible story
         env:
-          MODE: test
+          MODE: ${{ github.event_name == 'schedule' && 'live' || 'test' }}
           PYTHONUNBUFFERED: "1"
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
