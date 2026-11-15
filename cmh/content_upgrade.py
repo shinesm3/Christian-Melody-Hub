@@ -139,7 +139,7 @@ def generate_content(category, state):
         if not content["quiz_answer"]:
             raise RuntimeError("Bible quiz answer metadata missing; upload stopped.")
         for choice in ("A", "B", "C"):
-            if not re.search(rf"(?m)^\\s*{choice}[.)、:-]", spoken):
+            if not re.search(rf"(?m)^\s*{choice}[.)、:-]", spoken):
                 raise RuntimeError(f"Bible quiz choice {choice} missing; upload stopped.")
         if re.search(r"(ശരിയുത്തരം|ഉത്തരം ഇതാണ്|correct answer)", spoken, re.IGNORECASE):
             raise RuntimeError("Bible quiz reveals its answer in narration; upload stopped.")
