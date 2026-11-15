@@ -1,8 +1,9 @@
-name: CMH Bible Story - Public Every 2 Hours
+name: CMH Bible Story - Manual Publishing
+
 on:
-  schedule:
-    - cron: '0 1-23/2 * * *'
+  # Keep Bible Story available on demand; Morning Blessing remains the daily upload.
   workflow_dispatch:
+
 permissions:
   contents: write
 concurrency:
@@ -15,7 +16,7 @@ jobs:
     env:
       VOICE_ENGINE: indicf5
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -44,9 +45,9 @@ jobs:
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
       - name: Validate Python syntax
         run: python -m py_compile cmh/bible_story.py
-      - name: Generate and upload one Public Bible story
+      - name: Generate and upload one Bible story
         env:
-          MODE: ${{ github.event_name == 'schedule' && 'live' || 'test' }}
+          MODE: test
           PYTHONUNBUFFERED: "1"
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
@@ -79,7 +80,7 @@ jobs:
           local = json.loads(local_path.read_text())
           remote = json.loads(Path("/tmp/remote_chapter_state.json").read_text())
           local["i"] = max(int(local.get("i", 0)), int(remote.get("i", 0)))
-          local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\n")
+          local_path.write_text(json.dumps(local, ensure_ascii=False, indent=1) + "\\n")
           PY
             fi
             git add cmh/chapter_state.json
