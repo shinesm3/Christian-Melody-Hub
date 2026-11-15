@@ -81,6 +81,15 @@ Category: {names[category]}.
 Write the title and narration in natural Malayalam script.
 Narration: 55-85 Malayalam words, suitable for approximately 40-60 seconds when spoken.
 Use a warm, respectful, non-denominational tone and give viewers a meaningful takeaway.
+IMPORTANT AUDIENCE ENGAGEMENT: End every narration with one natural question addressed to viewers
+and invite them in Malayalam to write their response in the comments.
+For Bible facts, make it a real Bible knowledge quiz: ask one clear question and give
+three short choices (A, B, C) in Malayalam; do not reveal the correct answer in the narration.
+Return the correct choice and its accurate Bible reference separately in the JSON for internal
+tracking only; never put the answer in the public title or description.
+For stories and verses, ask a simple comprehension or reflection question grounded in that content.
+For prayers, ask viewers what they would like prayer for, without pressuring them to disclose
+private or sensitive details.
 For Bible facts, stories and verses, use only accurate Biblical details and references.
 Do not invent quotations, chapter details, historical facts, promises of guaranteed healing,
 wealth or outcomes. Do not copy songs, poems or copyrighted devotional text.
@@ -90,7 +99,9 @@ Return only a JSON object with:
 {{
  "title": "Malayalam title, maximum 70 characters",
  "reference": "accurate Bible reference or empty string",
- "spoken": "Malayalam narration",
+ "spoken": "Malayalam narration ending with an audience question and comment invitation",
+ "audience_question": "the Malayalam question asked to viewers",
+ "quiz_answer": "for Bible facts only: correct A, B or C and brief explanation; internal metadata, never for public description",
  "hashtags": ["Malayalam hashtag without #", "another hashtag"],
  "video_query": "two or three English words describing suitable nature footage"
 }}
@@ -115,6 +126,12 @@ def generate_content(category, state):
     content["title"] = title
     content["spoken"] = spoken
     content["reference"] = str(content.get("reference") or "").strip()
+    content["audience_question"] = str(content.get("audience_question") or "").strip()
+    if not content["audience_question"] or not re.search(r"[\\u0d00-\\u0d7f]", content["audience_question"]):
+        raise RuntimeError("Audience question missing or not in Malayalam; upload stopped.")
+    content["quiz_answer"] = str(content.get("quiz_answer") or "").strip()
+    if category == "bible_facts" and not content["quiz_answer"]:
+        raise RuntimeError("Bible quiz answer metadata missing; upload stopped.")
     content["hashtags"] = [
         str(x).strip().lstrip("#")
         for x in (content.get("hashtags") or [])
