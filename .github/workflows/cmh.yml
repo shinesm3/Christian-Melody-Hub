@@ -1,8 +1,6 @@
 name: Christian Melody Hub - Scheduled Shorts and Manual Jobs
 
 on:
-  schedule:
-    - cron: '30 22,4,10,16 * * *' # Four daily runs: 03:30, 09:30, 15:30, 21:30 IST
   workflow_dispatch:
     inputs:
       job:
