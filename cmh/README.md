@@ -1,10 +1,14 @@
 # Christian Melody Hub - Malayalam-only test workflow
 
-This repository currently supports **Malayalam-only** devotional Shorts and lyric-video uploads. Uploads remain **Unlisted** while `MODE=test`.
+This repository supports Malayalam devotional Shorts, audience-engagement Bible quizzes, a separate Bible Story series, and lyric-video uploads. The content-rotation workflow is configured for public scheduled publishing.
 
 ## Current capabilities
 
-- Manual GitHub Actions runs only; scheduled publishing is paused.
+- `.github/workflows/cmh-content-upgrade.yml` schedules four content-rotation runs daily at 03:30, 09:30, 15:30 and 21:30 IST. The original Shorts workflow remains available for manual runs and its existing generator code is unchanged.
+- The separate `.github/workflows/cmh-story.yml` Bible Story workflow remains unchanged.
+- The new rotation covers morning/night prayers, Bible facts and questions, daily Bible verses, Bible stories in about 60 seconds, and supplied original worship-song lyric videos.
+- Each generated Short must include a Malayalam audience question and a comment invitation. Bible quiz Shorts must include A/B/C options, keep the correct answer out of the narration, and return answer metadata for internal tracking.
+- Duplicate title/narration checks and Malayalam-script checks run before upload.
 - Choose `short` to generate one Malayalam devotional Short using Gemini (Groq fallback if configured), Malayalam Edge TTS narration, FFmpeg captions/audio mixing, and a Pixabay nature-video background.
 - Choose `song` to create and upload one lyric video from a Malayalam MP3 and its matching TXT lyrics file in `cmh/inbox/`.
 - The song workflow does **not** generate sung music. You must supply the original song MP3 and Malayalam lyrics.
@@ -33,7 +37,7 @@ GitHub → Actions → **Christian Melody Hub - Unlisted test** → Run workflow
 - `short` to generate and upload one Malayalam devotional Short.
 - `song` to process the next Malayalam MP3/TXT pair from the inbox.
 
-The workflow sets `MODE=test`, which means Unlisted. Keep this setting until you have reviewed the results. Do not remove the channel-ID verification.
+The manual legacy workflow uses `MODE=test` and uploads Unlisted. The scheduled content-rotation workflow uses `MODE=live` and uploads Public. Do not remove the channel-ID verification.
 
 ## Queue a Malayalam song lyric video
 
@@ -49,7 +53,7 @@ After a confirmed upload, the workflow moves both files to `cmh/done/`. If uploa
 
 ## Important limitation
 
-The current workflow does not yet create AI-sung Malayalam songs or automatically produce 2–3 new full songs per day. GitHub Actions runners do not include a GPU, and the current bot only creates spoken devotional Shorts and lyric videos from supplied MP3s. We must add and test a separate music-generation step before claiming that full-song automation is ready.
+The worship-song category currently publishes a supplied original Malayalam MP3 with its matching lyrics file; it does not yet compose or sing a new song automatically. Add only music and lyrics that you own or are licensed to publish. Full AI worship-song composition needs a separate audio-generation integration and testing.
 
 Use only original music/lyrics or material for which you have the necessary publishing and commercial-use rights.
 
