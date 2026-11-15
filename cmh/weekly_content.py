@@ -10,7 +10,7 @@ from googleapiclient.http import MediaFileUpload
 ROOT = Path(__file__).resolve().parent
 WORK = Path("work_weekly_content")
 WORK.mkdir(exist_ok=True)
-STATE = ROOT / "content_state.json"
+STATE = Path(os.getenv("STATE_FILE", str(ROOT / "content_state.json")))
 CHANNEL = "Christian Melody Hub"
 W, H = 1080, 1920
 KINDS = {
@@ -258,15 +258,18 @@ def youtube():
     return yt
 
 def upload_unlisted(yt,c,kind,video):
+    privacy = os.getenv("UPLOAD_PRIVACY", "unlisted").strip().lower()
+    if privacy not in ("unlisted", "public"):
+        raise ValueError("UPLOAD_PRIVACY must be unlisted or public")
     label,en,*_=KINDS[kind]
     tags=[re.sub(r"[^\w]", "",x) for x in c.get("hashtags",[])[:8]]
     tags += ["Malayalam Christian","Bible","Christian Shorts","Christian Melody Hub"]
     reference=("\n\nBible reference: "+c["reference"]) if c.get("reference") else ""
     desc=(f"{en}{reference}\n\n{c['narration']}\n\nOriginal Malayalam devotional content. Narration and artwork are AI-assisted.\n\n#Shorts #MalayalamChristian #ChristianMelodyHub")
     body={"snippet":{"title":f"{c['title_en']} | {en} #Shorts"[:100],"description":desc[:4900],"tags":tags[:15],"categoryId":"22"},
-          "status":{"privacyStatus":"unlisted","selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
+          "status":{"privacyStatus":privacy,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
     result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),resumable=True,chunksize=-1)).execute()
-    print("UNLISTED TEST UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
+    print(f"{privacy.upper()} UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
 
 def main():
     kind=choose_kind(); st=state_load()
