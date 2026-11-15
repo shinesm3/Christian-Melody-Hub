@@ -81,12 +81,13 @@ Category: {names[category]}.
 Write the title and narration in natural Malayalam script.
 Narration: 55-85 Malayalam words, suitable for approximately 40-60 seconds when spoken.
 Use a warm, respectful, non-denominational tone and give viewers a meaningful takeaway.
-IMPORTANT AUDIENCE ENGAGEMENT: End every narration with one natural question addressed to viewers
-and invite them in Malayalam to write their response in the comments.
-For Bible facts, make it a real Bible knowledge quiz: ask one clear question and give
-three short choices (A, B, C) in Malayalam; do not reveal the correct answer in the narration.
-Return the correct choice and its accurate Bible reference separately in the JSON for internal
-tracking only; never put the answer in the public title or description.
+IMPORTANT AUDIENCE ENGAGEMENT: The final spoken lines must contain the audience question
+and a Malayalam invitation to comment. The question must also be returned in audience_question.
+For Bible facts, the spoken narration must be a real quiz: state one clear question and exactly
+three choices labelled A, B and C in Malayalam; do not reveal the correct answer in narration.
+Return the correct choice, brief explanation and accurate Bible reference separately in quiz_answer
+for internal tracking only; never put the answer in the public title or description.
+For other categories, ask a simple question related to the prayer, story or verse.
 For stories and verses, ask a simple comprehension or reflection question grounded in that content.
 For prayers, ask viewers what they would like prayer for, without pressuring them to disclose
 private or sensitive details.
@@ -101,7 +102,7 @@ Return only a JSON object with:
  "reference": "accurate Bible reference or empty string",
  "spoken": "Malayalam narration ending with an audience question and comment invitation",
  "audience_question": "the Malayalam question asked to viewers",
- "quiz_answer": "for Bible facts only: correct A, B or C and brief explanation; internal metadata, never for public description",
+ "quiz_answer": "for Bible facts only: correct choice A/B/C, brief explanation and supporting Bible reference; internal metadata only",
  "hashtags": ["Malayalam hashtag without #", "another hashtag"],
  "video_query": "two or three English words describing suitable nature footage"
 }}
@@ -129,9 +130,19 @@ def generate_content(category, state):
     content["audience_question"] = str(content.get("audience_question") or "").strip()
     if not content["audience_question"] or not re.search(r"[\\u0d00-\\u0d7f]", content["audience_question"]):
         raise RuntimeError("Audience question missing or not in Malayalam; upload stopped.")
+    if content["audience_question"] not in spoken:
+        raise RuntimeError("Audience question is not included in spoken narration; upload stopped.")
+    if not re.search(r"(കമന്റ|അഭിപ്രായം).*(എഴുത|പങ്കുവെ)", spoken):
+        raise RuntimeError("Malayalam comment invitation missing from narration; upload stopped.")
     content["quiz_answer"] = str(content.get("quiz_answer") or "").strip()
-    if category == "bible_facts" and not content["quiz_answer"]:
-        raise RuntimeError("Bible quiz answer metadata missing; upload stopped.")
+    if category == "bible_facts":
+        if not content["quiz_answer"]:
+            raise RuntimeError("Bible quiz answer metadata missing; upload stopped.")
+        for choice in ("A", "B", "C"):
+            if not re.search(rf"(?m)^\\s*{choice}[.)、:-]", spoken):
+                raise RuntimeError(f"Bible quiz choice {choice} missing; upload stopped.")
+        if re.search(r"(ശരിയുത്തരം|ഉത്തരം ഇതാണ്|correct answer)", spoken, re.IGNORECASE):
+            raise RuntimeError("Bible quiz reveals its answer in narration; upload stopped.")
     content["hashtags"] = [
         str(x).strip().lstrip("#")
         for x in (content.get("hashtags") or [])
