@@ -259,6 +259,25 @@ class Narrator:
         login(token=os.environ["HF_TOKEN"])
         self.model = AutoModel.from_pretrained("ai4bharat/IndicF5", trust_remote_code=True, revision=REV)
 
+        # IndicF5 defaults to 32 denoising steps. Allow a controlled lower-step
+        # test while keeping the same model, reference recording and transcript.
+        import inspect
+        forward = inspect.unwrap(type(self.model).forward)
+        module_globals = forward.__globals__
+        original_infer_process = module_globals.get("infer_process")
+        if not callable(original_infer_process):
+            raise RuntimeError("Could not locate IndicF5 infer_process; refusing to claim NFE tuning is active.")
+        nfe_steps = int(os.environ.get("NFE_STEPS", "16"))
+        if nfe_steps < 1:
+            raise ValueError("NFE_STEPS must be a positive integer")
+
+        def tuned_infer_process(*args, **kwargs):
+            kwargs["nfe_step"] = nfe_steps
+            return original_infer_process(*args, **kwargs)
+
+        module_globals["infer_process"] = tuned_infer_process
+        print(f"IndicF5 inference steps set to {nfe_steps} (default is 32).", flush=True)
+
     def speak(self, text, out):
         if self.use_clone:
             try:
