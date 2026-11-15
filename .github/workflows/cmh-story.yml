@@ -3,7 +3,7 @@ name: CMH Bible Story - Monthly Public Episode
 on:
   schedule:
     # One automatically published public Bible Story episode on the 4th Sunday monthly at 19:00 IST.
-    - cron: "30 13 22-28 * 0"
+    - cron: "30 13 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,28 @@ concurrency:
   group: christian-melody-hub-bible
   cancel-in-progress: false
 jobs:
+  schedule-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run_episode: ${{ steps.date.outputs.run_episode }}
+    steps:
+      - name: Check whether this is the fourth Sunday in India
+        id: date
+        shell: bash
+        run: |
+          day="$(TZ=Asia/Kolkata date +%d)"
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || { [ "$day" -ge 22 ] && [ "$day" -le 28 ]; }; then
+            echo "run_episode=true" >> "$GITHUB_OUTPUT"
+            echo "Fourth Sunday (or manual run): episode generation is allowed."
+          else
+            echo "run_episode=false" >> "$GITHUB_OUTPUT"
+            echo "Not the fourth Sunday in India; skipping the expensive episode job."
+          fi
+
   story:
+    needs: schedule-guard
+    if: needs.schedule-guard.outputs.run_episode == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
