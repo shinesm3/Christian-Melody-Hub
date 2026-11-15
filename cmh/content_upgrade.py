@@ -151,6 +151,7 @@ def publish_short(category, content):
     hashtags = " ".join("#" + re.sub(r"\s+", "", tag) for tag in content["hashtags"][:4])
     description = (
         f"{content['title']}\n\n{content['reference']}\n\n{content['spoken']}\n\n"
+        "നിങ്ങളുടെ ഉത്തരം കമന്റിൽ എഴുതൂ! | Write your answer in the comments!\n"
         "മലയാളം ക്രിസ്തീയ സന്ദേശം | Christian Melody Hub\n\n"
         f"{hashtags} #ChristianMelodyHub #Shorts"
     )
