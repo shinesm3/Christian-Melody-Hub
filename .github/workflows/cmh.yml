@@ -95,7 +95,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python cmh/bot.py
 
-      - name: Generate IndicF5 voice preview
+      - name: Generate IndicF5 cloned Malayalam voice preview
         if: inputs.job == 'voice-preview'
         env:
           JOB: voice-preview
