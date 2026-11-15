@@ -51,7 +51,7 @@ jobs:
         env:
           KIND: blessing
           STATE_FILE: cmh/morning_blessing_state.json
-          UPLOAD_PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy || 'unlisted' }}
+          UPLOAD_PRIVACY: public
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
           NFE_STEPS: "16"
