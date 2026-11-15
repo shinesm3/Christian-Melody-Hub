@@ -67,7 +67,11 @@ jobs:
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
-          git add cmh/content_upgrade_state.json cmh/inbox cmh/done
+          mkdir -p cmh/inbox cmh/done
+          if [ -f cmh/content_upgrade_state.json ]; then
+            git add cmh/content_upgrade_state.json
+          fi
+          git add -A cmh/inbox cmh/done
           if ! git diff --cached --quiet; then
             git commit -m "Update Christian Melody Hub content rotation state"
             git pull --rebase || {
