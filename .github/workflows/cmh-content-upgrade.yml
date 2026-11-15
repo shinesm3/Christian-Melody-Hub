@@ -1,8 +1,7 @@
 name: Christian Melody Hub - Malayalam Content Rotation
 
 on:
-  schedule:
-    - cron: '30 22,4,10,16 * * *' # 03:30, 09:30, 15:30, 21:30 IST
+  # Manual only: the daily Morning Blessing workflow is the channel's scheduled upload.
   workflow_dispatch:
 
 permissions:
