@@ -2,8 +2,8 @@ name: Christian Melody Hub - Scheduled Shorts and Manual Jobs
 
 on:
   schedule:
-    # Three automatically published public Malayalam Shorts weekly: Tuesday, Thursday and Saturday at 07:00 IST.
-    - cron: "30 1 * * 2,4,6"
+    # Temporary one-time test: Tuesday 17 Nov 2026 at 13:55 IST (08:25 UTC). Restore the regular schedule after verification.
+    - cron: "25 8 17 11 *"
   workflow_dispatch:
     inputs:
       job:
