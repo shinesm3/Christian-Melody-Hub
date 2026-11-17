@@ -2,8 +2,8 @@ name: Christian Melody Hub - Scheduled Shorts and Manual Jobs
 
 on:
   schedule:
-    # Three automatically published public Malayalam Shorts weekly: Tuesday, Thursday and Saturday at 07:00 IST.
-    - cron: "30 1 * * 2,4,6"
+    # Three automatically published public Malayalam Shorts weekly: Tuesday, Thursday and Saturday at 07:07 IST.
+    - cron: "37 1 * * 2,4,6"
   workflow_dispatch:
     inputs:
       job:
@@ -79,7 +79,7 @@ jobs:
       - name: Generate and upload content
         if: inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe'
         env:
-          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 11 * * *' && 'song' || 'short') }}
+          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || 'short' }}
           MODE: live
           LANGS: "Malayalam"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
