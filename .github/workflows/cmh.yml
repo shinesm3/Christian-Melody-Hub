@@ -2,8 +2,9 @@ name: Christian Melody Hub - Scheduled Shorts and Manual Jobs
 
 on:
   schedule:
-    # Temporarily limit automatically published public Malayalam Shorts to Saturday at 07:07 IST through Dec 1.
-    - cron: "37 1 * * *"
+    # Automatically publish two Malayalam Shorts daily at 09:00 and 19:00 IST.
+    - cron: "30 3 * * *"
+    - cron: "30 13 * * *"
   workflow_dispatch:
     inputs:
       job:
@@ -95,7 +96,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python cmh/bot.py
 
-      - name: Generate IndicF5 cloned Malayalam voice preview
+      - name: Generate IndicF5 voice preview
         if: inputs.job == 'voice-preview'
         env:
           JOB: voice-preview
