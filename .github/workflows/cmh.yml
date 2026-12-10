@@ -16,6 +16,7 @@ on:
           - song
           - voice-preview
           - voice-transcribe
+          - quote-test
         default: short
 
 permissions:
@@ -115,8 +116,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload Malayalam quote test video
+        if: inputs.job == 'quote-test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: christian-melody-hub-malayalam-quote-test
+          path: work/christian_melody_hub_quote_test.mp4
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Save devotional state and processed songs
-        if: always() && inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe'
+        if: always() && inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe' && inputs.job != 'quote-test'
         run: |
           git config user.name "cmh-bot"
           git config user.email "cmh-bot@users.noreply.github.com"
