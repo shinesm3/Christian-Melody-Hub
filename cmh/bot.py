@@ -400,7 +400,8 @@ def make_music(seconds, output_path):
             cmd += ["-f", "lavfi", "-t", f"{seconds:.2f}", "-i", f"sine=frequency={frequency}:sample_rate=44100"]
         cmd += [
             "-filter_complex",
-            "[0:a][1:a][2:a][3:a]amix=inputs=4:normalize=0,volume=0.08,lowpass=f=700,"
+            "[0:a][1:a][2:a][3:a]amix=inputs=4:normalize=0,volume=0.055,"
+            "aecho=0.8:0.65:70|140:0.22|0.12,lowpass=f=1100,"
             + fade,
             "-c:a", "libmp3lame", "-b:a", "128k", output_path,
         ]
