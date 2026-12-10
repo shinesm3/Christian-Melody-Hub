@@ -629,7 +629,30 @@ def run_song(state):
     print(f"Song upload and inbox cleanup complete: {video_id}", flush=True)
 
 
+def run_quote_test():
+    """Build a Malayalam quote Short with the existing private IndicF5 voice; never upload it."""
+    content = {
+        "title": "ദൈവം നിന്നെ മറന്നിട്ടില്ല",
+        "reference": "",
+        "spoken": (
+            "നിന്റെ ജീവിതത്തിൽ എല്ലാം അവസാനിച്ചുവെന്ന് തോന്നുന്നുണ്ടോ? "
+            "വിഷമിക്കേണ്ട… നിന്റെ കണ്ണുനീർ ദൈവം കാണുന്നുണ്ട്. "
+            "നീ പറയാതെ പോയ പ്രാർത്ഥനകൾ പോലും അവന് അറിയാം. "
+            "ഇന്ന് നിനക്ക് മറുപടി ലഭിച്ചില്ലെങ്കിലും പ്രതീക്ഷ കൈവിടരുത്. "
+            "കാരണം, നിന്റെ ജീവിതത്തിൽ ദൈവത്തിന്റെ പ്രവർത്തനം അവസാനിച്ചിട്ടില്ല. "
+            "വിശ്വസിക്കൂ… നല്ലൊരു നാളെ ദൈവം ഒരുക്കുന്നുണ്ട്."
+        ),
+        "video_query": "peaceful sunrise ocean light"
+    }
+    output = WORK / "christian_melody_hub_quote_test.mp4"
+    build_short(content, "Malayalam", output)
+    print(f"Quote test video ready (not uploaded): {output}", flush=True)
+
+
 def main():
+    if JOB == "quote-test":
+        run_quote_test()
+        return
     if JOB == "voice-preview":
         run_voice_preview()
         return
