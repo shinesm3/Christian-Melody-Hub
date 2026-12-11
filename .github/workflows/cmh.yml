@@ -17,6 +17,7 @@ on:
           - voice-preview
           - voice-transcribe
           - quote-test
+          - quote-upload-test
         default: short
 
 permissions:
@@ -81,7 +82,7 @@ jobs:
       - name: Generate and upload content
         if: inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe'
         env:
-          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 4 * * *' && 'quote-daily' || 'short') }}
+          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'quote-daily' || (github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 4 * * *' && 'quote-daily' || 'short')) }}
           MODE: live
           LANGS: "Malayalam"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
