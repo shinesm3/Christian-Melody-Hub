@@ -81,12 +81,16 @@ def choose_kind():
 
 def create_text(kind, st):
     label, en, task, low, high = KINDS[kind]
-    story = ""
     if kind == "story":
         story = STORIES[st["story_index"] % len(STORIES)]
         task += ": " + story
+
+    recent_titles = [str(x).lower() for x in st.get("titles", [])]
+    recent_keys = set(str(x) for x in st.get("keys", []))
+
     for attempt in range(4):
-        c = llm(f"""Create a YouTube Short script for {CHANNEL}, a Malayalam Christian channel.
+        try:
+            c = llm(f"""Create a YouTube Short script for {CHANNEL}, a Malayalam Christian channel.
 Series: {en}. Task: {task}.
 Write natural spoken Malayalam in Malayalam script, around {low}-{high} words.
 The first sentence must be a compelling hook for the first 3 seconds. Keep it biblically faithful, gentle and accessible.
@@ -94,19 +98,57 @@ Do not promise healing, wealth or guaranteed outcomes. Do not copy a published B
 For verse/fact, provide a precise Bible reference and do not invent facts. For story, stay within the cited story.
 Avoid these recent titles: {st['titles'][-30:]}
 Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam narration", "reference":"Bible reference or empty", "image":"English cinematic vertical image prompt, no words or watermark", "hashtags":["tag1","tag2","tag3"] }}""")
-        narration = str(c.get("narration","")).strip()
-        title = str(c.get("title_en","")).strip()
-        reference = str(c.get("reference","")).strip()
+        except Exception as exc:
+            print(f"Text generation attempt {attempt + 1} failed: {exc}", flush=True)
+            continue
+
+        if not isinstance(c, dict):
+            print("Generated response was not a JSON object; retrying.", flush=True)
+            continue
+        narration = str(c.get("narration", "")).strip()
+        title = str(c.get("title_en", "")).strip()
+        reference = str(c.get("reference", "")).strip()
         if not title or len(narration.split()) < 18 or not re.search(r"[\u0d00-\u0d7f]", narration):
-            print("Generated script failed validation; retrying.", flush=True); continue
-        if kind in ("verse","fact") and not reference:
-            print("Reference missing; retrying.", flush=True); continue
+            print("Generated script failed validation; retrying.", flush=True)
+            continue
+        if kind in ("verse", "fact") and not reference:
+            print("Reference missing; retrying.", flush=True)
+            continue
         key = re.sub(r"[^a-z0-9]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
-        if key in st["keys"] or title.lower() in [x.lower() for x in st["titles"]]:
-            print("Duplicate detected; retrying.", flush=True); continue
-        c.update({"narration":narration,"title_en":title,"reference":reference,"key":key})
+        if key in recent_keys or title.lower() in recent_titles:
+            print("Duplicate detected; retrying.", flush=True)
+            continue
+        c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
+        print(f"AI script accepted on attempt {attempt + 1}.", flush=True)
         return c
-    raise RuntimeError("Could not generate a valid non-duplicate Malayalam script.")
+
+    if kind != "blessing":
+        raise RuntimeError(f"Could not generate a valid non-duplicate {kind} script after 4 attempts.")
+
+    # Reviewed Malayalam fallback scripts keep the daily blessing running if AI validation fails.
+    fallbacks = [
+        ("God's Care", "ഇന്ന് ഒരു പുതിയ ദിവസമാണ്. ഇന്നലെ നേരിട്ട ബുദ്ധിമുട്ടുകൾ എന്തായാലും, ദൈവത്തിന്റെ സ്നേഹം ഇന്നും നിന്നോടൊപ്പമുണ്ട്. ഭയത്തേക്കാൾ വിശ്വാസത്തിന് ഇടം കൊടുക്കൂ. ഓരോ ചെറിയ ചുവടിലും ദൈവത്തിന്റെ വഴികാട്ടൽ തേടൂ. നിന്റെ ചിന്തകളും ആശങ്കകളും പ്രാർത്ഥനയിൽ അവനോട് പറയൂ. ഇന്നത്തെ ദിവസം സമാധാനത്തോടെയും പ്രത്യാശയോടെയും ആരംഭിക്കട്ടെ. കർത്താവ് നിന്നെയും നിന്റെ കുടുംബത്തെയും അനുഗ്രഹിക്കട്ടെ.", "sunrise over a quiet green valley"),
+        ("Hope for Today", "നിന്റെ മനസ്സിൽ ഇന്ന് പല ചിന്തകളുണ്ടാകാം. എങ്കിലും ഈ പ്രഭാതം ഒരു പുതിയ പ്രത്യാശയോടെ സ്വീകരിക്കൂ. ദൈവം നിന്റെ ജീവിതത്തെ അറിയുന്നു; നിന്റെ പ്രാർത്ഥനകളും അവന്റെ മുമ്പിൽ വിലപ്പെട്ടതാണ്. തിരക്കിനിടയിലും ഒരു നിമിഷം നിശ്ശബ്ദമായി പ്രാർത്ഥിക്കൂ. ശരിയായ തീരുമാനങ്ങൾ എടുക്കാൻ ജ്ഞാനവും മുന്നോട്ട് പോകാൻ ധൈര്യവും ലഭിക്കട്ടെ. നിന്റെ വീടും ജോലിയും യാത്രകളും ദൈവത്തിന്റെ സമാധാനത്തിൽ ആയിരിക്കട്ടെ.", "golden morning light entering a peaceful home"),
+        ("Peaceful Morning", "ഇന്നത്തെ ദിവസം എങ്ങനെയായിരിക്കുമെന്ന് നിനക്കറിയില്ലായിരിക്കാം. പക്ഷേ ഓരോ നിമിഷവും ദൈവത്തിന്റെ സാന്നിധ്യം തേടാം. വിഷമങ്ങൾ മാത്രം ചിന്തിച്ച് നിന്റെ സന്തോഷം നഷ്ടപ്പെടുത്തരുത്. നന്ദിയോടെ ദിവസം തുടങ്ങൂ; ചെയ്യേണ്ട കാര്യങ്ങൾ വിശ്വാസത്തോടെ ചെയ്യൂ. ക്ഷമിക്കാനും സ്നേഹിക്കാനും മറ്റുള്ളവരെ സഹായിക്കാനും നിനക്ക് ശക്തി ലഭിക്കട്ടെ. നിന്റെ ഹൃദയത്തിൽ സമാധാനവും നിന്റെ കുടുംബത്തിൽ സന്തോഷവും നിറയട്ടെ.", "soft golden sunrise over calm water"),
+        ("Move Forward in Faith", "ചില വഴികൾ ഇന്ന് നിനക്ക് പ്രയാസമായി തോന്നാം. അതുകൊണ്ട് പ്രത്യാശ കൈവിടരുത്. ദൈവത്തോട് ജ്ഞാനത്തിനും ധൈര്യത്തിനും വേണ്ടി പ്രാർത്ഥിക്കൂ. നിന്റെ കഴിവിനുള്ളിൽ ചെയ്യാവുന്ന കാര്യങ്ങൾ ആത്മാർത്ഥമായി ചെയ്യുക; ഫലം അവന്റെ കരങ്ങളിൽ ഏൽപ്പിക്കുക. മറ്റുള്ളവരോട് കരുണ കാണിക്കാനും നല്ല വാക്കുകൾ പറയാനും മറക്കരുത്. ഇന്നത്തെ ഓരോ ചുവടും വിശ്വാസത്തോടെയും നന്ദിയോടെയും മുന്നോട്ട് വെക്കാൻ കർത്താവ് സഹായിക്കട്ടെ.", "sunlit path through a peaceful forest"),
+        ("A Day Filled with Grace", "പ്രിയപ്പെട്ടവരേ, ഈ പ്രഭാതത്തിന് നന്ദി പറയാം. ജീവിതത്തിൽ എല്ലാം നമ്മുടെ ആഗ്രഹം പോലെ നടക്കണമെന്നില്ല. എങ്കിലും ദൈവത്തിന്റെ സ്നേഹം നമ്മെ കൈവിടുന്നില്ലെന്ന് ഓർക്കാം. മനസ്സിലെ ഭാരങ്ങൾ പ്രാർത്ഥനയിൽ സമർപ്പിക്കൂ. ഇന്ന് നിനക്ക് കാണുന്ന ഓരോ നല്ല കാര്യത്തിനും നന്ദി പറയൂ. നിന്റെ വാക്കുകൾ മറ്റൊരാൾക്ക് ആശ്വാസമാകട്ടെ; നിന്റെ പ്രവൃത്തികൾ സ്നേഹം പങ്കുവെക്കട്ടെ. കർത്താവിന്റെ കൃപ നിനക്കും കുടുംബത്തിനും ഉണ്ടാകട്ടെ.", "warm sunrise over a quiet village"),
+        ("Trust in God", "ഇന്ന് എന്ത് സംഭവിക്കുമെന്ന് മുൻകൂട്ടി അറിയാൻ നമുക്ക് കഴിയില്ല. എന്നാൽ ഓരോ ദിവസവും ദൈവത്തിൽ ആശ്രയിച്ച് ആരംഭിക്കാം. ഭയം നിന്റെ തീരുമാനങ്ങളെ നിയന്ത്രിക്കാതിരിക്കട്ടെ. പ്രാർത്ഥനയിലൂടെ മനസ്സിന് ശാന്തി കണ്ടെത്തൂ; ജ്ഞാനത്തോടെ നിന്റെ ഉത്തരവാദിത്തങ്ങൾ നിറവേറ്റൂ. ക്ഷീണിച്ചിരിക്കുന്നവർക്ക് ആശ്വാസവും ആശങ്കപ്പെടുന്നവർക്ക് സമാധാനവും ലഭിക്കട്ടെ. നിന്റെ കുടുംബത്തെ സ്നേഹത്തിലും ഐക്യത്തിലും നയിക്കാൻ ദൈവം സഹായിക്കട്ടെ.", "sunrise illuminating a peaceful mountain landscape"),
+        ("Begin with Gratitude", "ഒരു പുതിയ പ്രഭാതം ലഭിച്ചതിന് ആദ്യം നന്ദി പറയാം. നിനക്ക് ലഭിച്ച ചെറിയ അനുഗ്രഹങ്ങൾ പോലും ശ്രദ്ധിക്കൂ. ഇന്നലെ നടന്നതിനെക്കുറിച്ചുള്ള വിഷമം ഇന്നത്തെ സന്തോഷം കവർന്നെടുക്കാൻ അനുവദിക്കരുത്. നിന്റെ ആവശ്യങ്ങൾ ദൈവത്തോട് തുറന്നു പറയൂ; മറ്റുള്ളവരുടെ ആവശ്യങ്ങൾക്കായും പ്രാർത്ഥിക്കൂ. നല്ലത് ചെയ്യാനുള്ള അവസരങ്ങൾ തിരിച്ചറിയാനും സ്നേഹത്തോടെ പ്രതികരിക്കാനും നിനക്ക് മനസ്സ് ലഭിക്കട്ടെ. ഈ ദിവസം സമാധാനവും പ്രത്യാശയും നിറഞ്ഞതാകട്ടെ.", "bright morning sky above a peaceful garden"),
+    ]
+    from datetime import datetime, timezone
+    day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    fallback_title, narration, image = fallbacks[int(day) % len(fallbacks)]
+    title = f"{fallback_title} {day}"
+    key = f"fallback-blessing-{day}"
+    print(f"Using reviewed Malayalam blessing fallback for {day}.", flush=True)
+    return {
+        "title_en": title,
+        "narration": narration,
+        "reference": "",
+        "image": image,
+        "hashtags": ["MalayalamChristian", "MorningBlessing", "ChristianMelodyHub"],
+        "key": key,
+    }
 
 def make_image(prompt, out):
     url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(
