@@ -15,7 +15,7 @@ jobs:
   quote-upload:
     name: Generate and upload one Malayalam quote Short
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,6 +43,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r cmh/requirements.txt
 
+      - name: Install IndicF5 cloned-voice dependencies
+        run: |
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
+          pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
+
       - name: Validate script
         run: python -m py_compile cmh/bot.py
 
@@ -51,7 +58,7 @@ jobs:
           JOB: quote-daily
           MODE: live
           LANGS: "Malayalam"
-          VOICE_ENGINE: edge
+          VOICE_ENGINE: indicf5
           FAST_RENDER: "true"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -60,6 +67,9 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
+          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python cmh/bot.py
 
       - name: Save quote history
