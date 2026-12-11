@@ -657,7 +657,7 @@ def run_quote_daily(state):
     build_short(content, lang, video_path)
     hashtags = " ".join("#" + re.sub(r"\s+", "", str(tag).lstrip("#")) for tag in content["hashtags"][:4])
     description = (
-        f'{content["title"]}\n\n{content["reference"]}\\n\\n{content["spoken"]}\\n\\n'
+        f'{content["title"]}\n\n{content["reference"]}\n\n{content["spoken"]}\n\n'
         "ദൈവത്തിന്റെ വചനത്തിൽ നിന്ന് ഇന്നത്തെ ചെറിയൊരു പ്രോത്സാഹനം. "
         "ഈ സന്ദേശം അനുഗ്രഹമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\\n\\n"
         f"{hashtags} #ChristianMelodyHub #ChristianQuotes #Shorts"
@@ -689,6 +689,8 @@ def main():
     state = load_state()
     if JOB == "song":
         run_song(state)
+    elif JOB == "quote-daily":
+        run_quote_daily(state)
     else:
         run_short(state)
     save_state(state)
