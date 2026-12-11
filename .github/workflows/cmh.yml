@@ -93,6 +93,7 @@ jobs:
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
           VOICE_ENGINE: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'edge' || 'indicf5' }}
+          FAST_RENDER: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'true' || 'false' }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
