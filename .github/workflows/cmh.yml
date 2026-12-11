@@ -2,7 +2,7 @@ name: Christian Melody Hub - Scheduled Shorts and Manual Jobs
 
 on:
   schedule:
-    # Automatically publish a quote Short at 10:00 IST and regular Shorts at 09:00 and 19:00 IST.
+    # Regular devotional Shorts only: 09:00 and 19:00 IST. Quote uploads are manual tests for now.
     - cron: "30 3 * * *"
     - cron: "30 13 * * *"
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
           pip install -r cmh/requirements.txt
 
       - name: Install IndicF5 voice dependencies
-        if: inputs.job != 'voice-transcribe' && inputs.job != 'quote-upload-test' && github.event.schedule != '30 4 * * *'
+        if: inputs.job != 'voice-transcribe' && inputs.job != 'quote-upload-test'
         run: |
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
@@ -82,7 +82,7 @@ jobs:
       - name: Generate and upload content
         if: inputs.job != 'voice-preview' && inputs.job != 'voice-transcribe'
         env:
-          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'quote-daily' || (github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '30 4 * * *' && 'quote-daily' || 'short')) }}
+          JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'quote-daily' || (github.event_name == 'workflow_dispatch' && inputs.job || 'short') }}
           MODE: live
           LANGS: "Malayalam"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -92,7 +92,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
-          VOICE_ENGINE: ${{ ((github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test') || github.event.schedule == '30 4 * * *') && 'edge' || 'indicf5' }}
+          VOICE_ENGINE: ${{ github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test' && 'edge' || 'indicf5' }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
