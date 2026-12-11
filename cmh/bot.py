@@ -215,7 +215,11 @@ Return only JSON:
             continue
         content["hashtags"] = [str(tag) for tag in (content.get("hashtags") or []) if re.search(r"[\u0d00-\u0d7f]", str(tag))][:5]
         if not content["hashtags"]:
-            content["hashtags"] = ["ക്രിസ്തീയവിശ്വാസം", "പ്രാർത്ഥന", "ദൈവസ്നേഹം", "ബൈബിൾവചനം"]
+            content["hashtags"] = (
+                ["ക്രിസ്തീയപ്രചോദനം", "ജീവിതചിന്തകൾ", "വിശ്വാസം", "പ്രചോദനവാക്കുകൾ"]
+                if quote_mode else
+                ["ക്രിസ്തീയവിശ്വാസം", "പ്രാർത്ഥന", "ദൈവസ്നേഹം", "ബൈബിൾവചനം"]
+            )
         content["video_query"] = content.get("video_query") or "nature sunrise"
         return lang, kind, content
     raise RuntimeError(last_error or "Could not generate unique devotional content after four attempts.")
@@ -685,7 +689,7 @@ def run_quote_daily(state):
     description = (
         f'{content["title"]}\n\n{content["reference"]}\n\n{content["spoken"]}\n\n'
         "ജീവിതത്തിന് പ്രചോദനമാകുന്ന ഒരു ചെറിയ ക്രിസ്തീയ ചിന്ത. "
-        "ഈ സന്ദേശം ഇഷ്ടമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\\n\\n"
+        "ഈ സന്ദേശം ഇഷ്ടമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\n\n"
         f"{hashtags} #ChristianMelodyHub #ChristianQuotes #Shorts"
     )
     tags = [str(tag).strip("# ") for tag in content["hashtags"]]
