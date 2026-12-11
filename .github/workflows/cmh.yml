@@ -53,7 +53,7 @@ jobs:
           pip install -r cmh/requirements.txt
 
       - name: Install IndicF5 voice dependencies
-        if: inputs.job != 'voice-transcribe'
+        if: inputs.job != 'voice-transcribe' && inputs.job != 'quote-upload-test' && github.event.schedule != '30 4 * * *'
         run: |
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
@@ -92,7 +92,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
-          VOICE_ENGINE: indicf5
+          VOICE_ENGINE: ${{ (github.event_name == 'workflow_dispatch' && inputs.job == 'quote-upload-test') || github.event.schedule == '30 4 * * *' && 'edge' || 'indicf5' }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
