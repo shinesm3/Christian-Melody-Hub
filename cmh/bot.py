@@ -400,8 +400,8 @@ def make_music(seconds, output_path):
             cmd += ["-f", "lavfi", "-t", f"{seconds:.2f}", "-i", f"sine=frequency={frequency}:sample_rate=44100"]
         cmd += [
             "-filter_complex",
-            "[0:a][1:a][2:a][3:a]amix=inputs=4:normalize=0,volume=0.055,"
-            "aecho=0.8:0.65:70|140:0.22|0.12,lowpass=f=1100,"
+            "[0:a][1:a][2:a][3:a]amix=inputs=4:normalize=0,volume=0.10,"
+            "aecho=0.8:0.65:90|180:0.24|0.14,tremolo=f=0.18:d=0.18,lowpass=f=1600,"
             + fade,
             "-c:a", "libmp3lame", "-b:a", "128k", output_path,
         ]
@@ -457,7 +457,7 @@ def build_short(content, lang, output_path):
         filters += f";[v{index}][{3 + index}:v]overlay=enable='between(t,{start:.2f},{end:.2f})'[v{index + 1}]"
     filters += (
         ";[1:a]adelay=500|500,volume=1.0[voice];"
-        "[2:a]volume=0.18[music];"
+        "[2:a]volume=0.30[music];"
         "[voice][music]amix=inputs=2:duration=longest:normalize=0[audio]"
     )
     cmd += [
