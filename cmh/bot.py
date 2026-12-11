@@ -140,7 +140,7 @@ def request_json(prompt):
     raise RuntimeError("All configured text-generation services failed: " + str(last_error))
 
 
-def make_content(state):
+def make_content(state, quote_mode=False):
     number = int(state["n"])
     lang = LANGS[number % len(LANGS)]
     theme = THEMES[number % len(THEMES)]
@@ -157,7 +157,33 @@ def make_content(state):
     used_scripts = {normalized(x) for x in recent_scripts}
     last_error = None
     for attempt in range(4):
-        prompt = f"""
+        if quote_mode:
+            prompt = f"""
+You create ORIGINAL Christian life-inspiration quote Shorts for {CHANNEL}.
+This is a separate daily quote series, NOT a Bible verse or Bible devotional series.
+Write one fresh, memorable, practical Christian inspirational quote in {lang} ({script}).
+Focus on real-life topics such as courage, self-respect, kindness, forgiveness, patience,
+gratitude, family, relationships, hard work, overcoming fear, handling disappointment,
+making wise choices, serving others, and finding hope through faith in God.
+The message should sound like an original quote or a short life lesson, not a sermon,
+not a prayer, not a Bible verse, and not a paraphrase of scripture.
+STRICTLY DO NOT include Bible quotations, Bible references, chapter/verse numbers,
+phrases such as "the Bible says", or scripture citations. The reference field MUST be empty.
+Keep spoken text 25-40 words, natural when read aloud, emotionally engaging and relatable.
+Every output must be genuinely new and must not repeat the titles, wording, or central idea below.
+Previously used titles: {recent_titles[-40:]}
+Previously used spoken messages (avoid repeating their ideas and wording): {recent_scripts[-20:]}
+This is uniqueness attempt {attempt + 1}; choose a different life topic and fresh practical takeaway.
+Do not copy songs, famous quotes, or copyrighted text. Do not promise guaranteed healing, wealth, or outcomes.
+Return only JSON:
+{{"title":"short, catchy original quote title in natural Malayalam script, max 55 characters",
+"reference":"",
+"spoken":"25-40 words in {lang}",
+"hashtags":["five short Christian life/inspiration hashtags in Malayalam script, without #"],
+"video_query":"two or three English words for an uplifting nature or everyday-life video"}}
+"""
+        else:
+            prompt = f"""
 You create original, gentle Christian devotional YouTube Shorts for {CHANNEL}.
 Write one short {kind} about {theme} in {lang} ({script}).
 Keep spoken text 40-55 words, natural when read aloud, warm and non-denominational.
@@ -179,7 +205,7 @@ Return only JSON:
         for key in ("title", "spoken"):
             if not str(content.get(key, "")).strip():
                 raise RuntimeError(f"Gemini returned no {key}")
-        content["reference"] = str(content.get("reference") or "")
+        content["reference"] = "" if quote_mode else str(content.get("reference") or "")
         if not re.search(r"[\u0d00-\u0d7f]", str(content.get("spoken", ""))):
             raise RuntimeError("Malayalam-only check failed: devotional narration contains no Malayalam script.")
         if not re.search(r"[\u0d00-\u0d7f]", str(content.get("title", ""))):
@@ -652,18 +678,18 @@ def run_quote_test():
 
 def run_quote_daily(state):
     """Generate a fresh Malayalam Christian quote Short and publish it."""
-    lang, _, content = make_content(state)
+    lang, _, content = make_content(state, quote_mode=True)
     video_path = WORK / "christian_melody_hub_daily_quote.mp4"
     build_short(content, lang, video_path)
     hashtags = " ".join("#" + re.sub(r"\s+", "", str(tag).lstrip("#")) for tag in content["hashtags"][:4])
     description = (
         f'{content["title"]}\n\n{content["reference"]}\n\n{content["spoken"]}\n\n'
-        "ദൈവത്തിന്റെ വചനത്തിൽ നിന്ന് ഇന്നത്തെ ചെറിയൊരു പ്രോത്സാഹനം. "
-        "ഈ സന്ദേശം അനുഗ്രഹമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\\n\\n"
+        "ജീവിതത്തിന് പ്രചോദനമാകുന്ന ഒരു ചെറിയ ക്രിസ്തീയ ചിന്ത. "
+        "ഈ സന്ദേശം ഇഷ്ടമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\\n\\n"
         f"{hashtags} #ChristianMelodyHub #ChristianQuotes #Shorts"
     )
     tags = [str(tag).strip("# ") for tag in content["hashtags"]]
-    tags += ["ക്രിസ്തീയ ഉദ്ധരണികൾ", "ദൈവവചനം", "വിശ്വാസം", "പ്രാർത്ഥന", CHANNEL]
+    tags += ["ക്രിസ്തീയ പ്രചോദനം", "ജീവിത ചിന്തകൾ", "വിശ്വാസം", "പ്രചോദന വാക്കുകൾ", CHANNEL]
     video_id = upload_video(
         video_path, f'{content["title"]} #Shorts',
         description, tags, category="22",
