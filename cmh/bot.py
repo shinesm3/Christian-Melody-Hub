@@ -650,6 +650,33 @@ def run_quote_test():
     print(f"Quote test video ready (not uploaded): {output}", flush=True)
 
 
+def run_quote_daily(state):
+    """Generate a fresh Malayalam Christian quote Short and publish it."""
+    lang, _, content = make_content(state)
+    video_path = WORK / "christian_melody_hub_daily_quote.mp4"
+    build_short(content, lang, video_path)
+    hashtags = " ".join("#" + re.sub(r"\\s+", "", str(tag).lstrip("#")) for tag in content["hashtags"][:4])
+    description = (
+        f'{content["title"]}\\n\\n{content["reference"]}\\n\\n{content["spoken"]}\\n\\n'
+        "ദൈവത്തിന്റെ വചനത്തിൽ നിന്ന് ഇന്നത്തെ ചെറിയൊരു പ്രോത്സാഹനം. "
+        "ഈ സന്ദേശം അനുഗ്രഹമായെങ്കിൽ മറ്റുള്ളവരുമായി പങ്കുവയ്ക്കുക.\\n\\n"
+        f"{hashtags} #ChristianMelodyHub #ChristianQuotes #Shorts"
+    )
+    tags = [str(tag).strip("# ") for tag in content["hashtags"]]
+    tags += ["ക്രിസ്തീയ ഉദ്ധരണികൾ", "ദൈവവചനം", "വിശ്വാസം", "പ്രാർത്ഥന", CHANNEL]
+    video_id = upload_video(
+        video_path, f'{content["title"]} #Shorts',
+        description, tags, category="22",
+    )
+    state["refs"].append(content["reference"])
+    state.setdefault("titles", []).append(content["title"])
+    state.setdefault("scripts", []).append(content["spoken"])
+    state["titles"] = state["titles"][-100:]
+    state["scripts"] = state["scripts"][-50:]
+    state["n"] += 1
+    print(f"Daily Christian quote Short published: https://youtu.be/{video_id}", flush=True)
+
+
 def main():
     if JOB == "quote-test":
         run_quote_test()
@@ -657,7 +684,7 @@ def main():
     if JOB == "voice-preview":
         run_voice_preview()
         return
-    if JOB not in {"short", "song"}:
+    if JOB not in {"short", "song", "quote-daily"}:
         raise RuntimeError("JOB must be 'short', 'song', or 'voice-preview'")
     state = load_state()
     if JOB == "song":
