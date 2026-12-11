@@ -440,11 +440,16 @@ def make_music(seconds, output_path):
 
 
 def build_short(content, lang, output_path):
+    build_started = time.perf_counter()
     voice_path = WORK / "voice.mp3"
-    if lang.lower() == "malayalam" and os.getenv("VOICE_ENGINE", "indicf5").lower() == "indicf5":
+    voice_engine = os.getenv("VOICE_ENGINE", "indicf5").lower()
+    print(f"Voice engine selected: {voice_engine}", flush=True)
+    stage_started = time.perf_counter()
+    if lang.lower() == "malayalam" and voice_engine == "indicf5":
         make_indicf5_voice(content["spoken"], voice_path)
     else:
         asyncio.run(make_voice(content["spoken"], VOICES[lang], voice_path))
+    print(f"TIMING voice_generation_seconds={time.perf_counter() - stage_started:.1f}", flush=True)
     voice_seconds = media_duration(voice_path)
     total = voice_seconds + 2.0
 
@@ -461,14 +466,18 @@ def build_short(content, lang, output_path):
     if segments:
         segments[-1] = (segments[-1][0], segments[-1][1], total)
 
+    stage_started = time.perf_counter()
     caption_paths = []
     for index, (chunk, _, _) in enumerate(segments):
         image_path = WORK / f"caption_{index}.png"
         render_caption(chunk, lang, content["reference"], image_path)
         caption_paths.append(image_path)
+    print(f"TIMING caption_render_seconds={time.perf_counter() - stage_started:.1f}", flush=True)
 
+    stage_started = time.perf_counter()
     music = make_music(total, WORK / "background_music.mp3")
     background = get_background(content.get("video_query", "nature sunrise"), WORK / "background.mp4")
+    print(f"TIMING background_and_music_seconds={time.perf_counter() - stage_started:.1f}", flush=True)
     if background:
         inputs = ["-stream_loop", "-1", "-i", str(background)]
     else:
@@ -490,12 +499,16 @@ def build_short(content, lang, output_path):
         "[2:a]volume=0.30[music];"
         "[voice][music]amix=inputs=2:duration=longest:normalize=0[audio]"
     )
+    render_preset = "ultrafast" if os.getenv("FAST_RENDER", "false").lower() == "true" else "veryfast"
+    stage_started = time.perf_counter()
     cmd += [
         "-filter_complex", filters, "-map", f"[v{len(segments)}]", "-map", "[audio]",
-        "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast",
+        "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", render_preset,
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(output_path),
     ]
     run(cmd)
+    print(f"TIMING ffmpeg_render_seconds={time.perf_counter() - stage_started:.1f}", flush=True)
+    print(f"TIMING total_build_short_seconds={time.perf_counter() - build_started:.1f}", flush=True)
     return output_path, total
 
 
