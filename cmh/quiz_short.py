@@ -115,7 +115,7 @@ def make_video(q,v):
   p=WORK/f"part{i}.mp4"; clip(imgs[i],a,p,length); clips.append(p)
  # Include the spoken prompt before the five-second countdown.
  p=WORK/"prompt.png"; card(p,"count",q,5)
- promptclip=WORK/"prompt.mp4"; clip(promptclip,aud[1],promptclip,dur[1])
+ promptclip=WORK/"prompt.mp4"; clip(p,aud[1],promptclip,dur[1])
  # Replace the first countdown slot with spoken prompt then count down.
  listing=[clips[0],promptclip]+clips[1:]
  txt=WORK/"concat.txt"; txt.write_text("".join("file '"+str(x.resolve())+"'\n" for x in listing))
