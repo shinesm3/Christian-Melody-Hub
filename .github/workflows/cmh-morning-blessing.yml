@@ -1,8 +1,5 @@
 name: CMH Daily Morning Blessing
 on:
-  schedule:
-    # Publish the morning blessing daily at 07:00 IST (01:30 UTC).
-    - cron: "30 1 * * *"
   workflow_dispatch:
     inputs:
       privacy:
