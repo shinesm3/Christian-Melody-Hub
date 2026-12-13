@@ -77,7 +77,13 @@ class Voice:
   a=self.model(text,ref_audio_path=str(self.ref),ref_text=self.ref_text)
   if getattr(a,"dtype",None)==np.int16: a=a.astype(np.float32)/32768
   sf.write(str(out),np.asarray(a,dtype=np.float32).flatten(),24000)
-  return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(out)]))
+  # Slow the cloned narration slightly without lowering pitch; 0.88 = 12% slower.
+  slowed=out.with_name(out.stem+"_slower.wav")
+  run(["ffmpeg","-y","-loglevel","error","-i",out,"-filter:a","atempo=0.88",slowed])
+  slowed.replace(out)
+  duration=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(out)]))
+  print(f"Applied natural speech pacing: 0.88x; duration={duration:.2f}s",flush=True)
+  return duration
 def music(duration,out):
  sr=24000; n=int(sr*duration); t=np.arange(n)/sr; a=np.zeros(n,dtype=np.float32)
  chords=[(130.81,164.81,196),(110,130.81,164.81),(146.83,174.61,220),(98,123.47,146.83)]
