@@ -46,7 +46,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
-          pip install transformers==4.50.0 "huggingface_hub<1.0" soundfile numpy
+          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
           pip install pillow google-api-python-client google-auth
       - name: Generate and upload quiz Short
