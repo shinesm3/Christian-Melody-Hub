@@ -1,6 +1,9 @@
 name: CMH Daily Bible Quiz Short
 
 on:
+  schedule:
+    - cron: "0 8 * * *"
+      timezone: Asia/Kolkata
   workflow_dispatch:
     inputs:
       privacy:
@@ -51,7 +54,7 @@ jobs:
           pip install pillow google-api-python-client google-auth
       - name: Generate and upload quiz Short
         env:
-          UPLOAD_PRIVACY: ${{ inputs.privacy || 'unlisted' }}
+          UPLOAD_PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy || 'unlisted' }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
