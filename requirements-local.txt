@@ -1,0 +1,10 @@
+https://github.com/AI4Bharat/IndicF5/archive/refs/heads/main.zip
+transformers==4.50.0
+huggingface_hub<1.0
+datasets<4
+pyarrow<20
+soundfile
+numpy
+pillow
+python-dotenv
+

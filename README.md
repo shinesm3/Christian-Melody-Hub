@@ -34,4 +34,11 @@ Repository variable:
 
 Do not commit API keys, OAuth secrets, refresh tokens, or other credentials to this repository.
 
-The previous Popcorn Mollywood automation has been removed. The Christian Melody Hub workflow is the only workflow retained here. This repository cleanup does not modify any YouTube channels or videos.
+## Daily Malayalam Bible Quiz Shorts
+
+The `.github/workflows/cmh-quiz-short.yml` workflow uploads one quiz Short each day at **8:00 AM India time**. Scheduled uploads are public. Manual runs remain Unlisted by default and can be changed to Public from the Actions form. GitHub's scheduled runs may start a little later during busy periods.
+
+The workflow uses the existing cloned voice reference and stores quiz progress in `cmh/quiz_state.json`. Keep the reference audio and credentials in repository secrets; do not commit them.
+
+The previous Popcorn Mollywood automation has been removed. This repository cleanup does not modify any YouTube channels or videos.
+

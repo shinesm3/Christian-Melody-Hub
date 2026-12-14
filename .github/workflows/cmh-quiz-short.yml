@@ -36,7 +36,7 @@ jobs:
       - name: Install FFmpeg and Malayalam fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig libraqm0 libfribidi0
       - name: Cache IndicF5 model
         uses: actions/cache@v4
         with:
@@ -49,7 +49,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
-          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
+          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" "pyarrow<20" soundfile numpy
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
           pip install pillow google-api-python-client google-auth
       - name: Generate and upload quiz Short
@@ -59,13 +59,15 @@ jobs:
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
-          NFE_STEPS: "16"
+          VOICE_SPEED: "0.82"
+          NFE_STEPS: "32"
+          MUSIC_LEVEL: "0.07"
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
           PYTHONUNBUFFERED: "1"
-        run: python -u cmh/quiz_short.py
+        run: python -u cmh/quiz_short.py --upload
       - name: Save quiz progress
         if: success()
         run: |
@@ -83,3 +85,4 @@ jobs:
           path: work_quiz_short/quiz_short.mp4
           if-no-files-found: ignore
           retention-days: 3
+

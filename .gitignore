@@ -7,3 +7,7 @@ token.pickle
 __pycache__/
 *.pyc
 .venv/
+.env.local
+cmh/local/
+work_quiz_short/
+
