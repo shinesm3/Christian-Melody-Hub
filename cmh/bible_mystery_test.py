@@ -133,7 +133,31 @@ def main():
     # Save generation history even for a preview, so the next test does not repeat it.
     state["episodes"].append({**report,"script_hash":hashlib.sha256(c["narration"].encode()).hexdigest()})
     STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print("PREVIEW READY. No YouTube upload was attempted.", flush=True)
+    # Upload only this Bible Mystery workflow's finished video as UNLISTED.
+    # Reuse the repository's existing channel verification and upload implementation.
+    import bot as channel_bot
+    channel_bot.MODE = "test"  # bot.upload_video maps test mode to privacyStatus=unlisted
+    description = (
+        f"{c['narration']}\\n\\n"
+        f"📖 Bible Reference: {c['reference']}\\n\\n"
+        "Subscribe to Christian Melody Hub for more Bible mysteries, faith and inspiration.\\n\\n"
+        + " ".join("#" + re.sub(r"[^\\w]", "", str(tag).lstrip("#")) for tag in c.get("hashtags", [])[:10])
+    )
+    tags = [str(tag).strip("# ") for tag in c.get("hashtags", [])[:15]]
+    video_id = channel_bot.upload_video(
+        WORK / "bible_mystery_test.mp4",
+        c["title_ml"] or "ബൈബിൾ മിസ്റ്ററി | Christian Melody Hub",
+        description,
+        tags,
+        thumbnail=WORK / "thumbnail.jpg",
+    )
+    report["youtube_video_id"] = video_id
+    report["youtube_url"] = f"https://youtu.be/{video_id}"
+    report["youtube_privacy"] = "unlisted"
+    (WORK / "episode_review.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print("UNLISTED YOUTUBE UPLOAD COMPLETE:", report["youtube_url"], flush=True)
 
 if __name__ == "__main__":
     main()
