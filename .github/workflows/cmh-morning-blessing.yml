@@ -70,15 +70,38 @@ jobs:
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
           CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
         run: python -u cmh/weekly_content.py
-      - name: Save morning blessing state
+      - name: Save Morning Blessing state with safe retry
         if: success()
         run: |
-          if [ -f cmh/morning_blessing_state.json ]; then
-            git config user.name "cmh-morning-bot"
-            git config user.email "cmh-morning-bot@users.noreply.github.com"
-            git add cmh/morning_blessing_state.json
-            git diff --cached --quiet || (git commit -m "Save morning blessing progress" && git push)
+          STATE_FILE="cmh/morning_blessing_state.json"
+          if [ ! -f "$STATE_FILE" ]; then
+            echo "No state file was generated; nothing to save."
+            exit 0
           fi
+          git config user.name "cmh-state-bot"
+          git config user.email "cmh-state-bot@users.noreply.github.com"
+          git add "$STATE_FILE"
+          if git diff --cached --quiet; then
+            echo "No state changes to save."
+            exit 0
+          fi
+          git commit -m "Save Morning Blessing progress"
+          # Other independent workflows can update main while this job renders.
+          # Rebase this state-only commit onto the latest main and retry; never force-push.
+          for attempt in 1 2 3 4 5 6 7 8; do
+            git fetch origin main
+            if git rebase origin/main; then
+              if git push origin HEAD:main; then
+                echo "Morning Blessing state saved successfully."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+            echo "Concurrent update detected on attempt $attempt; retrying."
+            sleep $((attempt * 2))
+          done
+          echo "::warning::Morning Blessing video/upload completed, but state could not be pushed after 8 safe retries. No force-push was attempted."
       - name: Upload generated video for review
         if: always()
         uses: actions/upload-artifact@v4
