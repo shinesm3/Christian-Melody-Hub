@@ -141,6 +141,15 @@ def main():
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
         img = bs.fetch_image(scene["image"], WORK / f"scene_{i}.png")
+        # Apply a restrained Shorts grade: lift dark scenes and retain natural skin/earth tones.
+        from PIL import ImageEnhance, ImageFilter
+        graded = Image.open(img).convert("RGB")
+        graded = ImageEnhance.Brightness(graded).enhance(1.12)
+        graded = ImageEnhance.Contrast(graded).enhance(1.08)
+        graded = ImageEnhance.Color(graded).enhance(1.10)
+        graded = ImageEnhance.Sharpness(graded).enhance(1.12)
+        graded = graded.filter(ImageFilter.UnsharpMask(radius=1.2, percent=65, threshold=3))
+        graded.save(img, quality=95)
         wav = WORK / f"audio_{i}.wav"
         sec = narrator.speak(scene["narration"], wav)
         imgs.append(img)
