@@ -125,10 +125,8 @@ def fetch_mystery_image(prompt, out):
             if response.status_code != 200:
                 print(f"HD image provider returned HTTP {response.status_code}: {response.text[:250]}", flush=True)
                 if response.status_code in (401, 402, 403):
-                    raise RuntimeError(
-                        f"Premium image generation is unavailable (HTTP {response.status_code}); "
-                        "check Pollinations API access/balance. No low-resolution fallback will be published."
-                    )
+                    print("Pollinations credentials are not accepted; trying the verified HD Pixabay photo fallback.", flush=True)
+                    break
                 if attempt < 3:
                     import time
                     time.sleep(8 * attempt)
@@ -172,7 +170,52 @@ def fetch_mystery_image(prompt, out):
             import time
             time.sleep(8 * attempt)
 
-    raise RuntimeError("HD image generation ended without a verified image.")
+    # Premium generation may reject an expired/invalid Pollinations key. In that case,
+    # use a real high-resolution Pixabay image, but keep the same strict 9:16 quality gate.
+    pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if pixabay_key:
+        try:
+            query_words = re.findall(r"[A-Za-z]{3,}", prompt)[:6]
+            query = " ".join(query_words) or "biblical ancient middle east"
+            result = requests.get(
+                "https://pixabay.com/api/",
+                params={"key": pixabay_key, "q": query, "image_type": "photo",
+                        "orientation": "vertical", "safesearch": "true",
+                        "min_width": 900, "per_page": 30},
+                timeout=45,
+            )
+            result.raise_for_status()
+            hits = result.json().get("hits", [])
+            random.shuffle(hits)
+            for hit in hits:
+                image_url = hit.get("largeImageURL") or hit.get("webformatURL")
+                if not image_url:
+                    continue
+                image_response = requests.get(image_url, timeout=60)
+                image_response.raise_for_status()
+                candidate = Image.open(BytesIO(image_response.content)).convert("RGB")
+                sw, sh = candidate.size
+                ratio_error = abs((sw / sh) - target_ratio) / target_ratio
+                print(f"Pixabay fallback source dimensions: {sw}x{sh}", flush=True)
+                if sw < 800 or sh < 1400 or ratio_error > 0.35:
+                    continue
+                crop_h = sh
+                crop_w = int(round(crop_h * target_ratio))
+                if crop_w > sw:
+                    crop_w = sw
+                    crop_h = int(round(crop_w / target_ratio))
+                left = max(0, (sw - crop_w) // 2)
+                top = max(0, (sh - crop_h) // 2)
+                candidate = candidate.crop((left, top, left + crop_w, top + crop_h))
+                candidate = candidate.resize((1080, 1920), Image.Resampling.LANCZOS)
+                candidate.save(out, format="PNG", optimize=True)
+                print(f"Accepted high-resolution Pixabay fallback: {sw}x{sh} -> 1080x1920", flush=True)
+                return out
+            raise RuntimeError("Pixabay returned no image meeting the HD quality requirements.")
+        except Exception as exc:
+            print(f"HD Pixabay fallback failed: {exc}", flush=True)
+            raise RuntimeError("Pollinations HD generation is unavailable and Pixabay could not provide a verified HD image.") from exc
+    raise RuntimeError("Pollinations HD generation is unavailable and PIXABAY_API_KEY is not configured.")
 
 
 def make_mystery_music(total, out):
