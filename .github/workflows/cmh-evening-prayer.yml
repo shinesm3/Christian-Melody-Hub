@@ -19,7 +19,7 @@ concurrency:
   group: cmh-daily-evening-prayer
   cancel-in-progress: false
 jobs:
-  morning-blessing:
+  evening-prayer:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
