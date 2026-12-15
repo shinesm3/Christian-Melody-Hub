@@ -79,11 +79,33 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Save uniqueness history
+      - name: Save uniqueness history safely
         if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "cmh-mystery-bot"
           git config user.email "cmh-mystery-bot@users.noreply.github.com"
           git add cmh/bible_mystery_state.json
-          git diff --cached --quiet || git commit -m "Save Bible Mystery preview history"
-          git push
+          if git diff --cached --quiet; then
+            echo "No history changes to save."
+            exit 0
+          fi
+          git commit -m "Save Bible Mystery preview history"
+          # Another manual run or code commit may have moved main during rendering.
+          # Retry by rebasing our single state update onto the latest main; never force-push.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if git rebase origin/main; then
+              if git push origin HEAD:main; then
+                echo "Bible Mystery history saved."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+            echo "History push conflict on attempt $attempt; retrying."
+            sleep $((attempt * 3))
+          done
+          echo "Unable to save history after 5 safe attempts." >&2
+          exit 1
