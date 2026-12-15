@@ -51,6 +51,7 @@ jobs:
       - name: Generate one HD Bible Mystery preview (Unlisted)
         env:
           MODE: test
+          HD_IMAGES: "1"
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
           NFE_STEPS: "16"
