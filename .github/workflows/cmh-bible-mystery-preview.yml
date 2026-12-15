@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: cmh-bible-mystery-preview
+  group: cmh-bible-mystery-series
   cancel-in-progress: false
 
 jobs:
