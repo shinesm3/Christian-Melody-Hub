@@ -178,9 +178,6 @@ def main():
     report = {"topic":c["topic"],"title_ml":c["title_ml"],"reference":c["reference"],
               "answer":c["answer"],"narration":c["narration"],"hashtags":c.get("hashtags",[])}
     (WORK/"episode_review.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-    # Save generation history even for a preview, so the next test does not repeat it.
-    state["episodes"].append({**report,"script_hash":hashlib.sha256(c["narration"].encode()).hexdigest()})
-    STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     # Upload only this Bible Mystery workflow's finished video as UNLISTED.
     # Reuse the repository's existing channel verification and upload implementation.
     import bot as channel_bot
@@ -202,6 +199,9 @@ def main():
     report["youtube_video_id"] = video_id
     report["youtube_url"] = f"https://youtu.be/{video_id}"
     report["youtube_privacy"] = "unlisted"
+    # Save topic history only after the Unlisted YouTube upload succeeds.
+    state["episodes"].append({**report,"script_hash":hashlib.sha256(c["narration"].encode()).hexdigest()})
+    STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     (WORK / "episode_review.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
