@@ -90,6 +90,91 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         return c
     raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
 
+def fetch_mystery_image(prompt, out):
+    """Generate premium 9:16 artwork and reject undersized provider responses."""
+    api_key = os.environ.get("POLLINATIONS_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("POLLINATIONS_API_KEY is missing; refusing to publish low-quality fallback images.")
+
+    from io import BytesIO
+    import random
+    from urllib.parse import quote
+
+    visual_prompt = (
+        bs.STYLE + prompt +
+        ", premium cinematic biblical historical drama, highly detailed realistic environment, "
+        "natural human anatomy and faces, crisp fabric and architectural textures, "
+        "professional film still, sharp focal subject, rich but realistic color grading, "
+        "fine detail, vertical portrait composition 9:16, no text, no watermark"
+    )
+    url = "https://gen.pollinations.ai/image/" + quote(visual_prompt, safe="")
+    headers = {"Authorization": "Bearer " + api_key}
+    target_ratio = 9 / 16
+
+    for attempt in range(1, 4):
+        params = {
+            "model": "black-forest-labs/flux.1.1-pro",
+            "width": 896,
+            "height": 1600,
+            "seed": random.randint(1, 2_000_000_000),
+            "nologo": "true",
+            "safe": "true",
+        }
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=240)
+            if response.status_code != 200:
+                print(f"HD image provider returned HTTP {response.status_code}: {response.text[:250]}", flush=True)
+                if response.status_code in (401, 402, 403):
+                    raise RuntimeError(
+                        f"Premium image generation is unavailable (HTTP {response.status_code}); "
+                        "check Pollinations API access/balance. No low-resolution fallback will be published."
+                    )
+                if attempt < 3:
+                    import time
+                    time.sleep(8 * attempt)
+                    continue
+                response.raise_for_status()
+
+            if not response.headers.get("content-type", "").lower().startswith("image/"):
+                raise RuntimeError("HD image provider did not return an image.")
+
+            source = Image.open(BytesIO(response.content)).convert("RGB")
+            sw, sh = source.size
+            ratio_error = abs((sw / sh) - target_ratio) / target_ratio
+            print(f"HD image source dimensions: {sw}x{sh}", flush=True)
+
+            # Reject the 576x1024 (or similarly small) images that caused the earlier quality issue.
+            if sw < 800 or sh < 1400 or ratio_error > 0.06:
+                raise ValueError(f"Image resolution/aspect ratio is below the quality gate: {sw}x{sh}")
+
+            # Crop to exact Shorts ratio, then perform one high-quality resize to final 1080x1920.
+            crop_h = sh
+            crop_w = int(round(crop_h * target_ratio))
+            if crop_w > sw:
+                crop_w = sw
+                crop_h = int(round(crop_w / target_ratio))
+            left = max(0, (sw - crop_w) // 2)
+            top = max(0, (sh - crop_h) // 2)
+            source = source.crop((left, top, left + crop_w, top + crop_h))
+            source = source.resize((1080, 1920), Image.Resampling.LANCZOS)
+            source.save(out, format="PNG", optimize=True)
+            print(f"Accepted HD scene image: {sw}x{sh} -> 1080x1920", flush=True)
+            return out
+        except RuntimeError:
+            raise
+        except Exception as exc:
+            print(f"HD image attempt {attempt}/3 failed: {exc}", flush=True)
+            if attempt == 3:
+                raise RuntimeError(
+                    "Could not generate a verified HD Bible Mystery image after 3 attempts. "
+                    "Stopping before upload rather than publishing blurry artwork."
+                ) from exc
+            import time
+            time.sleep(8 * attempt)
+
+    raise RuntimeError("HD image generation ended without a verified image.")
+
+
 def make_mystery_music(total, out):
     """Create a soft, non-pulsing ambient instrumental bed; never use the old beep-like fallback."""
     cmd = [
@@ -141,7 +226,7 @@ def main():
     imgs, auds = [], []
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
-        img = bs.fetch_image(scene["image"], WORK / f"scene_{i}.png")
+        img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
         # Apply a restrained Shorts grade: lift dark scenes and retain natural skin/earth tones.
         from PIL import ImageEnhance, ImageFilter
         graded = Image.open(img).convert("RGB")
