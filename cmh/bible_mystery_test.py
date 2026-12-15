@@ -96,6 +96,9 @@ def main():
     print("Accepted unique topic:", c["topic"], "|", c["reference"], flush=True)
 
     bs.WORK = WORK
+    bs.W, bs.H = 1080, 1920
+    bs.STYLE = ("cinematic painterly biblical illustration, dramatic but respectful, warm golden light, ancient Middle East, "
+                "vertical 9:16 composition, no text, no watermark, ")
     imgs, auds = [], []
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
