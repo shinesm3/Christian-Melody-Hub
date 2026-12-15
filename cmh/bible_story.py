@@ -82,16 +82,27 @@ def llm(prompt):
             time.sleep(8)
     gk = os.environ.get("GROQ_API_KEY")
     if gk:
-        try:
-            r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-                              headers={"Authorization": f"Bearer {gk}"},
-                              json={"model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                                    "messages": [{"role": "user", "content": prompt}],
-                                    "response_format": {"type": "json_object"}}, timeout=120)
-            r.raise_for_status()
-            return json.loads(r.json()["choices"][0]["message"]["content"])
-        except Exception as e:
-            print("Groq error:", e)
+        groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+        for attempt in range(1, 4):
+            try:
+                r = requests.post("https://api.groq.com/openai/v1/chat/completions",
+                                  headers={"Authorization": f"Bearer {gk}"},
+                                  json={"model": groq_model,
+                                        "messages": [{"role": "user", "content": prompt}],
+                                        "response_format": {"type": "json_object"}}, timeout=120)
+                if r.status_code != 200:
+                    print("Groq", groq_model, r.status_code, r.text[:500], flush=True)
+                    if r.status_code not in (408, 429, 500, 502, 503, 504):
+                        break
+                    if attempt < 3:
+                        time.sleep(5 * attempt)
+                        continue
+                    break
+                return json.loads(r.json()["choices"][0]["message"]["content"])
+            except Exception as e:
+                print("Groq attempt %d/3 error:" % attempt, e, flush=True)
+                if attempt < 3:
+                    time.sleep(5 * attempt)
     raise SystemExit("All text models failed, try again later")
 
 def make_story(book, chapter, episode):
