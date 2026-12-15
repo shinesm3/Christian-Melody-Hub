@@ -49,6 +49,7 @@ Return JSON only:
 {{"narration":"third narration segment","image":"English visual prompt"}}],
 "hashtags":["MalayalamChristian","BibleMystery","ChristianMelodyHub"]}}
 Each scene narration must be a contiguous part of the full narration, in order. Three scene narrations together must equal narration exactly.
+For every scene image, write a detailed, scene-specific English visual prompt: show the actual biblical person or event being narrated, the correct ancient setting, period-appropriate clothing and props, meaningful action, and a distinct camera composition. Avoid generic empty corridors, random silhouettes, unrelated people, repeated backgrounds, modern objects, text, logos, and watermarks. Use cinematic historical-drama realism with natural faces, rich but believable colors, visible subject detail, balanced exposure, soft volumetric light, and a clear focal subject.
 """
     for attempt in range(5):
         c = bs.llm(prompt)
@@ -88,6 +89,19 @@ Each scene narration must be a contiguous part of the full narration, in order. 
         return c
     raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
 
+def make_mystery_music(total, out):
+    """Create a soft, non-pulsing ambient instrumental bed; never use the old beep-like fallback."""
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "lavfi", "-i",
+        "aevalsrc=0.040*sin(2*PI*110*t)+0.030*sin(2*PI*164.81*t)+0.024*sin(2*PI*220*t)+0.016*sin(2*PI*261.63*t)+0.008*sin(2*PI*329.63*t):s=44100:d=" + f"{total:.2f}",
+        "-af", f"lowpass=f=850,highpass=f=65,volume=0.75,afade=t=in:d=2,afade=t=out:st={max(total-3,0):.2f}:d=3",
+        "-c:a", "libmp3lame", "-b:a", "128k", out
+    ]
+    subprocess.run(cmd, check=True)
+    return out
+
+
 def main():
     os.environ["VOICE_ENGINE"] = "indicf5"
     os.environ["REQUIRE_CLONE"] = "1"
@@ -122,9 +136,9 @@ def main():
     audio_list.write_text("\n".join(f"file '{p[0].resolve()}'" for p in auds), encoding="utf-8")
     subprocess.run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(WORK/"narration.wav")], check=True)
     total = bs.duration(WORK / "narration.wav") + 1
-    music = bs.make_music(total, str(WORK / "music.mp3"))
+    music = make_mystery_music(total, str(WORK / "music.mp3"))
     subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(WORK/"video.mp4"),"-i",str(WORK/"narration.wav"),"-i",music,
-                    "-filter_complex","[2:a]volume=0.10[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+                    "-filter_complex","[2:a]volume=0.055[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",
                     "-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest",str(WORK/"bible_mystery_test.mp4")],check=True)
     bs.thumbnail(imgs[0], c["title_ml"], WORK / "thumbnail.jpg")
     report = {"topic":c["topic"],"title_ml":c["title_ml"],"reference":c["reference"],
