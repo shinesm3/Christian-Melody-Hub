@@ -1,6 +1,7 @@
 import os, re, json, hashlib, subprocess
 from pathlib import Path
 import requests
+from PIL import Image, ImageEnhance, ImageFilter
 import bible_story as bs
 
 ROOT = Path(__file__).resolve().parent
