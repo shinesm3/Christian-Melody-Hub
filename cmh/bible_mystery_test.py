@@ -181,7 +181,10 @@ def main():
     # Upload only this Bible Mystery workflow's finished video as UNLISTED.
     # Reuse the repository's existing channel verification and upload implementation.
     import bot as channel_bot
-    channel_bot.MODE = "test"  # bot.upload_video maps test mode to privacyStatus=unlisted
+    channel_bot.MODE = os.environ.get("MODE", "test").strip().lower()  # test=unlisted; live=public
+    if channel_bot.MODE not in ("test", "live"):
+        raise RuntimeError("MODE must be test or live; refusing upload.")
+    privacy = "public" if channel_bot.MODE == "live" else "unlisted"
     description = (
         f"{c['narration']}\n\n"
         f"📖 Bible Reference: {c['reference']}\n\n"
@@ -198,14 +201,14 @@ def main():
     )
     report["youtube_video_id"] = video_id
     report["youtube_url"] = f"https://youtu.be/{video_id}"
-    report["youtube_privacy"] = "unlisted"
-    # Save topic history only after the Unlisted YouTube upload succeeds.
+    report["youtube_privacy"] = privacy
+    # Save topic history only after the YouTube upload succeeds.
     state["episodes"].append({**report,"script_hash":hashlib.sha256(c["narration"].encode()).hexdigest()})
     STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     (WORK / "episode_review.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    print("UNLISTED YOUTUBE UPLOAD COMPLETE:", report["youtube_url"], flush=True)
+    print(f"{privacy.upper()} YOUTUBE UPLOAD COMPLETE:", report["youtube_url"], flush=True)
 
 if __name__ == "__main__":
     main()
