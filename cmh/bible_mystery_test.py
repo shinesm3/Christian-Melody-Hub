@@ -197,13 +197,17 @@ def fetch_mystery_image(prompt, out):
                 sw, sh = candidate.size
                 ratio_error = abs((sw / sh) - target_ratio) / target_ratio
                 print(f"Pixabay fallback source dimensions: {sw}x{sh}", flush=True)
-                if sw < 800 or sh < 1400 or ratio_error > 0.35:
-                    continue
+                # Pixabay's largeImageURL commonly tops out at 1280px high.
+                # Judge usable pixels AFTER the 9:16 crop, not the uncropped width:
+                # a 853x1280 portrait yields a clean 720x1280 crop, which is suitable
+                # for a 1080x1920 Shorts frame with a restrained 1.5x upscale.
                 crop_h = sh
                 crop_w = int(round(crop_h * target_ratio))
                 if crop_w > sw:
                     crop_w = sw
                     crop_h = int(round(crop_w / target_ratio))
+                if crop_w < 700 or crop_h < 1200:
+                    continue
                 left = max(0, (sw - crop_w) // 2)
                 top = max(0, (sh - crop_h) // 2)
                 candidate = candidate.crop((left, top, left + crop_w, top + crop_h))
