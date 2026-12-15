@@ -226,7 +226,12 @@ def main():
     imgs, auds = [], []
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
-        img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
+        if os.environ.get("HD_IMAGES", "0").strip() == "1":
+            img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
+        else:
+            # Keep the currently scheduled daily workflow on its proven image path
+            # until the HD preview is reviewed and explicitly promoted.
+            img = bs.fetch_image(scene["image"], WORK / f"scene_{i}.png")
         # Apply a restrained Shorts grade: lift dark scenes and retain natural skin/earth tones.
         from PIL import ImageEnhance, ImageFilter
         graded = Image.open(img).convert("RGB")
