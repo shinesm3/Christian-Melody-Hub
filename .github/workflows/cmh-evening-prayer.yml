@@ -1,8 +1,5 @@
 name: CMH Daily Evening Prayer
 on:
-  schedule:
-    - cron: "0 21 * * *"
-      timezone: Asia/Kolkata
   workflow_dispatch:
     inputs:
       privacy:
