@@ -79,33 +79,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Save uniqueness history safely
+      - name: Save Bible Mystery state with safe retry
         if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "cmh-mystery-bot"
-          git config user.email "cmh-mystery-bot@users.noreply.github.com"
-          git add cmh/bible_mystery_state.json
-          if git diff --cached --quiet; then
-            echo "No history changes to save."
+          STATE_FILE="cmh/bible_mystery_state.json"
+          if [ ! -f "$STATE_FILE" ]; then
+            echo "No state file was generated; nothing to save."
             exit 0
           fi
-          git commit -m "Save Bible Mystery preview history"
-          # Another manual run or code commit may have moved main during rendering.
-          # Retry by rebasing our single state update onto the latest main; never force-push.
-          for attempt in 1 2 3 4 5; do
+          git config user.name "cmh-state-bot"
+          git config user.email "cmh-state-bot@users.noreply.github.com"
+          git add "$STATE_FILE"
+          if git diff --cached --quiet; then
+            echo "No state changes to save."
+            exit 0
+          fi
+          git commit -m "Save Bible Mystery progress"
+          # Other independent workflows can update main while this job renders.
+          # Rebase this state-only commit onto the latest main and retry; never force-push.
+          for attempt in 1 2 3 4 5 6 7 8; do
             git fetch origin main
             if git rebase origin/main; then
               if git push origin HEAD:main; then
-                echo "Bible Mystery history saved."
+                echo "Bible Mystery state saved successfully."
                 exit 0
               fi
             else
               git rebase --abort || true
             fi
-            echo "History push conflict on attempt $attempt; retrying."
-            sleep $((attempt * 3))
+            echo "Concurrent update detected on attempt $attempt; retrying."
+            sleep $((attempt * 2))
           done
-          echo "Unable to save history after 5 safe attempts." >&2
-          exit 1
+          echo "::warning::Bible Mystery video/upload completed, but state could not be pushed after 8 safe retries. No force-push was attempted."
