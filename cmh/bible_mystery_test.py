@@ -138,10 +138,10 @@ def main():
     import bot as channel_bot
     channel_bot.MODE = "test"  # bot.upload_video maps test mode to privacyStatus=unlisted
     description = (
-        f"{c['narration']}\\n\\n"
-        f"📖 Bible Reference: {c['reference']}\\n\\n"
-        "Subscribe to Christian Melody Hub for more Bible mysteries, faith and inspiration.\\n\\n"
-        + " ".join("#" + re.sub(r"[^\\w]", "", str(tag).lstrip("#")) for tag in c.get("hashtags", [])[:10])
+        f"{c['narration']}\n\n"
+        f"📖 Bible Reference: {c['reference']}\n\n"
+        "Subscribe to Christian Melody Hub for more Bible mysteries, faith and inspiration.\n\n"
+        + " ".join("#" + re.sub(r"[^\w]", "", str(tag).lstrip("#")) for tag in c.get("hashtags", [])[:10])
     )
     tags = [str(tag).strip("# ") for tag in c.get("hashtags", [])[:15]]
     video_id = channel_bot.upload_video(
