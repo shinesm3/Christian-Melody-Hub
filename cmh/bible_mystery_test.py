@@ -1,0 +1,136 @@
+import os, re, json, hashlib, subprocess
+from pathlib import Path
+import requests
+import bible_story as bs
+
+ROOT = Path(__file__).resolve().parent
+WORK = Path("work_bible_mystery")
+WORK.mkdir(exist_ok=True)
+STATE = ROOT / "bible_mystery_state.json"
+HISTORY_LIMIT = 250
+
+def load_state():
+    if STATE.exists():
+        data = json.loads(STATE.read_text(encoding="utf-8"))
+    else:
+        data = {}
+    data.setdefault("episodes", [])
+    return data
+
+def generate_episode(state):
+    history = state["episodes"][-HISTORY_LIMIT:]
+    used_refs = [x.get("reference", "") for x in history]
+    used_topics = [x.get("topic", "") for x in history]
+    prompt = f"""
+Create ONE original Bible Mystery YouTube Short for Christian Melody Hub.
+Language: natural spoken Malayalam, Malayalam script.
+Audience: Malayalam-speaking Christian viewers.
+Choose a genuinely different biblical person, event, object, place, or unusual detail.
+Do not choose any already-used topic or passage.
+Previously used references: {json.dumps(used_refs, ensure_ascii=False)}
+Previously used topics: {json.dumps(used_topics, ensure_ascii=False)}
+The mystery must be answerable directly from the cited Bible passage. Do not invent details,
+speculate, sensationalize, or present disputed interpretations as facts.
+Create a suspenseful but respectful 35-45 second script:
+- hook in the first 2 seconds
+- a clear question
+- two or three clues grounded in the passage
+- a short pause/invitation to guess
+- reveal the answer
+- explain it briefly and show the exact Bible reference
+- natural subscribe invitation
+Return JSON only:
+{{"topic":"short unique topic label","title_ml":"short Malayalam title",
+"reference":"precise Bible book chapter:verse range",
+"answer":"one concise answer",
+"narration":"complete Malayalam script, 75-105 Malayalam words",
+"scenes":[{{"narration":"first narration segment","image":"English visual prompt"}} ,
+{{"narration":"second narration segment","image":"English visual prompt"}},
+{{"narration":"third narration segment","image":"English visual prompt"}}],
+"hashtags":["MalayalamChristian","BibleMystery","ChristianMelodyHub"]}}
+Each scene narration must be a contiguous part of the full narration, in order. Three scene narrations together must equal narration exactly.
+"""
+    for attempt in range(5):
+        c = bs.llm(prompt)
+        if not isinstance(c, dict):
+            continue
+        topic = str(c.get("topic", "")).strip()
+        title = str(c.get("title_ml", "")).strip()
+        reference = str(c.get("reference", "")).strip()
+        answer = str(c.get("answer", "")).strip()
+        narration = str(c.get("narration", "")).strip()
+        scenes = c.get("scenes", [])
+        if not (topic and title and reference and answer and
+                re.search(r"[\u0d00-\u0d7f]", narration) and
+                55 <= len(narration.split()) <= 140 and len(scenes) == 3):
+            continue
+        if not all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
+            continue
+        if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
+            continue
+        ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
+        topic_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", topic.lower())
+        title_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", title.lower())
+        recent = state["episodes"][-HISTORY_LIMIT:]
+        duplicate = False
+        for old in recent:
+            old_ref = re.sub(r"[^a-z0-9]", "", old.get("reference", "").lower())
+            old_topic = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("topic", "").lower())
+            old_title = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("title_ml", "").lower())
+            if ref_key and ref_key == old_ref or topic_key and topic_key == old_topic or title_key and title_key == old_title:
+                duplicate = True
+                break
+        if duplicate:
+            print("Duplicate topic/reference/title detected; requesting a fresh mystery.", flush=True)
+            prompt += "\nPrevious attempt was rejected as duplicate. Choose a completely different person/event and passage."
+            continue
+        c["topic"], c["title_ml"], c["reference"] = topic, title, reference
+        return c
+    raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
+
+def main():
+    os.environ["VOICE_ENGINE"] = "indicf5"
+    os.environ["REQUIRE_CLONE"] = "1"
+    state = load_state()
+    c = generate_episode(state)
+    print("Accepted unique topic:", c["topic"], "|", c["reference"], flush=True)
+
+    bs.WORK = WORK
+    imgs, auds = [], []
+    narrator = bs.Narrator()
+    for i, scene in enumerate(c["scenes"]):
+        img = bs.fetch_image(scene["image"], WORK / f"scene_{i}.png")
+        wav = WORK / f"audio_{i}.wav"
+        sec = narrator.speak(scene["narration"], wav)
+        imgs.append(img)
+        auds.append((wav, sec))
+        print(f"Scene {i+1}/3 rendered with cloned voice ({sec:.1f}s)", flush=True)
+
+    clips = []
+    for i, (scene, audio, img) in enumerate(zip(c["scenes"], auds, imgs)):
+        clip = WORK / f"clip_{i}.mp4"
+        bs.scene_clip(i, img, scene["narration"], audio[1], clip)
+        clips.append(clip)
+    concat = WORK / "clips.txt"
+    concat.write_text("\n".join(f"file '{p.resolve()}'" for p in clips), encoding="utf-8")
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(WORK/"video.mp4")], check=True)
+
+    audio_list = WORK / "audio.txt"
+    audio_list.write_text("\n".join(f"file '{p[0].resolve()}'" for p in auds), encoding="utf-8")
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",str(audio_list),"-c","copy",str(WORK/"narration.wav")], check=True)
+    total = bs.duration(WORK / "narration.wav") + 1
+    music = bs.make_music(total, str(WORK / "music.mp3"))
+    subprocess.run(["ffmpeg","-y","-loglevel","error","-i",str(WORK/"video.mp4"),"-i",str(WORK/"narration.wav"),"-i",music,
+                    "-filter_complex","[2:a]volume=0.10[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+                    "-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest",str(WORK/"bible_mystery_test.mp4")],check=True)
+    bs.thumbnail(imgs[0], c["title_ml"], WORK / "thumbnail.jpg")
+    report = {"topic":c["topic"],"title_ml":c["title_ml"],"reference":c["reference"],
+              "answer":c["answer"],"narration":c["narration"],"hashtags":c.get("hashtags",[])}
+    (WORK/"episode_review.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    # Save generation history even for a preview, so the next test does not repeat it.
+    state["episodes"].append({**report,"script_hash":hashlib.sha256(c["narration"].encode()).hexdigest()})
+    STATE.write_text(json.dumps(state,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print("PREVIEW READY. No YouTube upload was attempted.", flush=True)
+
+if __name__ == "__main__":
+    main()
