@@ -132,7 +132,17 @@ def generate_content(category, state):
         raise RuntimeError("Audience question missing or not in Malayalam; upload stopped.")
     if content["audience_question"] not in spoken:
         raise RuntimeError("Audience question is not included in spoken narration; upload stopped.")
-    if not re.search(r"(കമന്റ|അഭിപ്രായം).*(എഴുത|പങ്കുവെ)", spoken):
+    # Accept natural Malayalam comment invitations across common word orders.
+    # Keep the requirement meaningful: the narration must explicitly invite viewers
+    # to write/share their response or leave a comment.
+    comment_invitation_patterns = [
+        r"(കമന്റ|കമന്റ്).{0,60}(എഴുത|ചെയ്യ|ഇടുക|പങ്കുവെ|അറിയിക്ക)",
+        r"(അഭിപ്രായം|ഉത്തരം|മറുപടി).{0,60}(എഴുത|പങ്കുവെ|അറിയിക്ക|കമന്റ)",
+        r"(എഴുതൂ|എഴുതുക|പങ്കുവെക്കൂ|പങ്കുവയ്ക്കൂ).{0,60}(കമന്റ|അഭിപ്രായം|ഉത്തരം)?",
+        r"(കമന്റിൽ|കമന്റിലേക്ക്).{0,60}(എഴുതൂ|അറിയിക്കൂ|പങ്കുവെക്കൂ|ഉത്തരം)",
+        r"(നിങ്ങളുടെ|താങ്കളുടെ).{0,40}(അഭിപ്രായം|ഉത്തരം|മറുപടി).{0,40}(എഴുതൂ|പങ്കുവെക്കൂ|അറിയിക്കൂ)",
+    ]
+    if not any(re.search(pattern, spoken) for pattern in comment_invitation_patterns):
         raise RuntimeError("Malayalam comment invitation missing from narration; upload stopped.")
     content["quiz_answer"] = str(content.get("quiz_answer") or "").strip()
     if category == "bible_facts":
