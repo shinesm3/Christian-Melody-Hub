@@ -111,8 +111,32 @@ def main():
 
     bs.WORK = WORK
     bs.W, bs.H = 1080, 1920
-    bs.STYLE = ("cinematic painterly biblical illustration, dramatic but respectful, warm golden light, ancient Middle East, "
-                "vertical 9:16 composition, no text, no watermark, ")
+
+    # Keep subtitles in a phone-safe lower-third area for vertical Shorts.
+    def mystery_caption_png(text, path):
+        from PIL import Image, ImageDraw
+        canvas = Image.new("RGBA", (bs.W, bs.H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(canvas)
+        top = int(bs.H * 0.70)
+        for y in range(top, bs.H):
+            alpha = int(175 * (y - top) / max(bs.H - top, 1))
+            draw.line([(0, y), (bs.W, y)], fill=(0, 0, 0, alpha))
+        fnt = bs.font("Malayalam", 48)
+        lines = bs.wrap(draw, text, fnt, int(bs.W * 0.84))
+        line_gap = 68
+        y = int(bs.H * 0.76) - line_gap * (len(lines) - 1) // 2
+        for line in lines:
+            width = draw.textlength(line, font=fnt)
+            x = (bs.W - width) / 2
+            draw.text((x, y), line, font=fnt, fill=(255, 255, 255, 255),
+                      stroke_width=3, stroke_fill=(0, 0, 0, 255))
+            y += line_gap
+        canvas.save(path)
+
+    bs.caption_png = mystery_caption_png
+    bs.STYLE = ("cinematic historical-drama biblical illustration, photorealistic painterly detail, "
+                "clear visible subject, rich natural colors, balanced exposure, soft volumetric lighting, "
+                "ancient Middle East, vertical 9:16 composition, no text, no watermark, ")
     imgs, auds = [], []
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
