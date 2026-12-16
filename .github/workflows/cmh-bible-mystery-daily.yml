@@ -5,11 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       privacy:
-        description: Upload visibility for a manual run
+        description: Preview without upload, or choose YouTube visibility
         required: true
         type: choice
         default: unlisted
         options:
+          - preview
           - unlisted
           - public
 
@@ -60,7 +61,7 @@ jobs:
 
       - name: Generate and publish one unique Public Bible Mystery
         env:
-          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live' }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.privacy == 'preview' && 'preview' || (github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live') }}
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
           HD_IMAGES: "1"
