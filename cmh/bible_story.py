@@ -79,7 +79,6 @@ def llm(prompt):
                 print("Gemini", m, r.status_code)
             except Exception as e:
                 print("Gemini", m, "error:", e)
-            time.sleep(8)
     gk = os.environ.get("GROQ_API_KEY")
     if gk:
         groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -96,14 +95,14 @@ def llm(prompt):
                     print("Groq", groq_model, r.status_code, r.text[:500], flush=True)
                     if r.status_code not in (408, 429, 500, 502, 503, 504):
                         break
-                    if attempt < 3:
+                    if attempt < 2:
                         time.sleep(5 * attempt)
                         continue
                     break
                 return json.loads(r.json()["choices"][0]["message"]["content"])
             except Exception as e:
-                print("Groq attempt %d/3 error:" % attempt, e, flush=True)
-                if attempt < 3:
+                print("Groq attempt %d/2 error:" % attempt, e, flush=True)
+                if attempt < 2:
                     time.sleep(5 * attempt)
     raise SystemExit("All text models failed, try again later")
 
