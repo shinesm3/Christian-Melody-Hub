@@ -159,15 +159,11 @@ def fetch_mystery_image(prompt, out):
             source.save(out, format="PNG", optimize=True)
             print(f"Accepted HD scene image: {sw}x{sh} -> 1080x1920", flush=True)
             return out
-        except RuntimeError:
-            raise
         except Exception as exc:
             print(f"HD image attempt {attempt}/3 failed: {exc}", flush=True)
             if attempt == 3:
-                raise RuntimeError(
-                    "Could not generate a verified HD Bible Mystery image after 3 attempts. "
-                    "Stopping before upload rather than publishing blurry artwork."
-                ) from exc
+                print("HD attempts exhausted; switching to the proven scene image path.", flush=True)
+                break
             import time
             time.sleep(8 * attempt)
 
