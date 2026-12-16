@@ -63,6 +63,7 @@ jobs:
           MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live' }}
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
+          HD_IMAGES: "1"
           NFE_STEPS: "16"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -91,7 +92,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Save Bible Mystery history with safe retry
+      - name: Save Bible Mystery history with conflict-safe merge
         if: success()
         run: |
           STATE_FILE="cmh/bible_mystery_state.json"
@@ -99,26 +100,43 @@ jobs:
             echo "No state file was generated; nothing to save."
             exit 0
           fi
+          cp "$STATE_FILE" "$RUNNER_TEMP/bible_mystery_local.json"
           git config user.name "cmh-state-bot"
           git config user.email "cmh-state-bot@users.noreply.github.com"
-          git add "$STATE_FILE"
-          if git diff --cached --quiet; then
-            echo "No state changes to save."
-            exit 0
-          fi
-          git commit -m "Save Bible Mystery daily publishing history"
           for attempt in 1 2 3 4 5 6 7 8; do
             git fetch origin main
-            if git rebase origin/main; then
-              if git push origin HEAD:main; then
-                echo "Bible Mystery history saved successfully."
-                exit 0
-              fi
-            else
-              git rebase --abort || true
+            git reset --hard origin/main
+            python - "$RUNNER_TEMP/bible_mystery_local.json" "$STATE_FILE" <<'PY'
+          import json, sys
+          from pathlib import Path
+          local_path, state_path = map(Path, sys.argv[1:])
+          local = json.loads(local_path.read_text(encoding="utf-8"))
+          remote = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
+          merged = dict(remote)
+          episodes = list(remote.get("episodes", []))
+          seen = {e.get("youtube_video_id") or e.get("script_hash") for e in episodes}
+          for episode in local.get("episodes", []):
+              key = episode.get("youtube_video_id") or episode.get("script_hash")
+              if key and key not in seen:
+                  episodes.append(episode)
+                  seen.add(key)
+          merged["episodes"] = episodes[-250:]
+          state_path.parent.mkdir(parents=True, exist_ok=True)
+          state_path.write_text(json.dumps(merged, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(f"Merged Bible Mystery history: {len(merged['episodes'])} episodes")
+          PY
+            git add "$STATE_FILE"
+            if git diff --cached --quiet; then
+              echo "Bible Mystery history already contains this upload."
+              exit 0
             fi
-            echo "Concurrent update detected on attempt $attempt; retrying."
+            git commit -m "Save Bible Mystery daily publishing history"
+            if git push origin HEAD:main; then
+              echo "Bible Mystery history saved successfully."
+              exit 0
+            fi
+            echo "Concurrent main update detected on attempt $attempt; rebuilding merged history."
             sleep $((attempt * 2))
           done
-          echo "::error::Video upload may have succeeded, but history could not be saved. Check the run before retrying to avoid a duplicate."
+          echo "::error::Video upload succeeded, but history could not be saved after conflict-safe retries."
           exit 1
