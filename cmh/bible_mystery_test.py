@@ -120,33 +120,53 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             continue
 
         if not isinstance(c, dict):
-            prompt += "\nReturn a single JSON object with all required fields. Do not return a list or prose."
+            print(f"Attempt {attempt}/3 rejected: provider did not return a JSON object.", flush=True)
+            prompt += "\\nReturn a single JSON object with all required fields. Do not return a list or prose."
             continue
         topic = str(c.get("topic", "")).strip()
         title = str(c.get("title_ml", "")).strip()
         reference = str(c.get("reference", "")).strip()
         answer = str(c.get("answer", "")).strip()
-        narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
-        if not (topic and title and reference and answer and
-                re.search(r"[\u0d00-\u0d7f]", narration) and
-                55 <= len(narration.split()) <= 140 and len(scenes) == 3):
-            prompt += "\nThe previous response failed validation. Return exactly 3 complete scenes and a 75-105 word Malayalam narration."
+        if not isinstance(scenes, list) or len(scenes) != 3 or not all(isinstance(scene, dict) for scene in scenes):
+            print(f"Attempt {attempt}/3 rejected: expected exactly 3 scene objects.", flush=True)
+            prompt += "\\nReturn exactly 3 scene objects, each with narration and image fields."
             continue
-        if not all(
-            re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", "")))
-            and len(str(s.get("image", "")).strip()) >= 80
-            for s in scenes
-        ):
-            prompt += "\nEach of the three scenes needs Malayalam narration and a detailed scene-specific English image prompt of at least 80 characters."
+
+        scene_narrations = [str(scene.get("narration", "")).strip() for scene in scenes]
+        image_texts = [str(scene.get("image", "")).strip() for scene in scenes]
+        if not (topic and title and reference and answer):
+            print(f"Attempt {attempt}/3 rejected: topic, Malayalam title, Bible reference, or answer is missing.", flush=True)
+            prompt += "\\nInclude a non-empty topic, Malayalam title, precise Bible reference, and concise answer."
             continue
-        image_prompts = [re.sub(r"\W+", " ", str(s.get("image", "")).lower()).strip() for s in scenes]
+        if not all(re.search(r"[\\u0d00-\\u0d7f]", text) for text in scene_narrations):
+            print(f"Attempt {attempt}/3 rejected: at least one scene narration is missing Malayalam text.", flush=True)
+            prompt += "\\nEach of the three scene narrations must contain natural Malayalam script."
+            continue
+        if not all(len(image) >= 80 for image in image_texts):
+            print(f"Attempt {attempt}/3 rejected: at least one scene image prompt is shorter than 80 characters.", flush=True)
+            prompt += "\\nEach scene needs a detailed, distinct English image prompt of at least 80 characters."
+            continue
+
+        image_prompts = [re.sub(r"\\W+", " ", image.lower()).strip() for image in image_texts]
         if len(set(image_prompts)) != len(image_prompts):
-            prompt += "\nThe scene image prompts were repeated. Write three distinctly different prompts matching the narration of each scene."
+            print(f"Attempt {attempt}/3 rejected: scene image prompts are repeated.", flush=True)
+            prompt += "\\nWrite three distinctly different image prompts that match each scene."
             continue
-        if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
-            prompt += "\nThe three scene narrations must concatenate exactly to the full narration. Correct this."
+
+        # Scene audio is what the viewer hears. Use the scene text as the canonical
+        # narration so harmless punctuation or spacing differences in the model's
+        # separate full-narration field cannot reject an otherwise usable episode.
+        narration = " ".join(scene_narrations)
+        word_count = len(narration.split())
+        if not (55 <= word_count <= 140):
+            print(f"Attempt {attempt}/3 rejected: scene narration has {word_count} words; expected 55-140.", flush=True)
+            prompt += "\\nThe three Malayalam scene narrations together must contain 75-105 words."
             continue
+        if str(c.get("narration", "")).strip() and re.sub(r"\\s+", " ", str(c.get("narration", "")).strip()) != re.sub(r"\\s+", " ", narration):
+            print("Full narration differed from scene audio; using the combined scene narration.", flush=True)
+        c["narration"] = narration
+        c["scenes"] = [dict(scene, narration=scene_narrations[i], image=image_texts[i]) for i, scene in enumerate(scenes)]
 
         topic_set = topic_tokens(topic)
         title_set = topic_tokens(title)
