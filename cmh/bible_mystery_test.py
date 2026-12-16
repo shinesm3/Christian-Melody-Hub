@@ -115,8 +115,8 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         except Exception as exc:
             last_error = repr(exc)
             print(f"Text generation error on attempt {attempt}/3: {last_error}", flush=True)
-            if attempt < 8:
-                time.sleep(min(10 * attempt, 45))
+            if attempt < 3:
+                time.sleep(min(10 * attempt, 30))
             continue
 
         if not isinstance(c, dict):
