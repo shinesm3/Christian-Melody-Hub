@@ -66,25 +66,50 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
                 re.search(r"[\u0d00-\u0d7f]", narration) and
                 55 <= len(narration.split()) <= 140 and len(scenes) == 3):
             continue
-        if not all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
+        if not all(
+            re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", "")))
+            and len(str(s.get("image", "")).strip()) >= 80
+            for s in scenes
+        ):
+            continue
+        image_prompts = [re.sub(r"\W+", " ", str(s.get("image", "")).lower()).strip() for s in scenes]
+        if len(set(image_prompts)) != len(image_prompts):
+            print("Repeated scene image prompts detected; requesting scene-specific artwork.", flush=True)
+            prompt += "\nEvery scene must have a different, narration-matched image prompt with a specific person, action, and location."
             continue
         if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
             continue
-        ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
-        topic_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", topic.lower())
-        title_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", title.lower())
+        def topic_tokens(value):
+            words = re.findall(r"[a-z0-9]+|[\u0d00-\u0d7f]+", str(value).lower())
+            stop = {"the", "and", "of", "a", "an", "in", "to", "story", "mystery", "secret"}
+            return {word for word in words if len(word) > 1 and word not in stop}
+
+        def chapter_key(value):
+            value = re.sub(r"[:：].*$", "", str(value).lower()).strip()
+            value = re.sub(r"\s+", " ", value)
+            return re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", value)
+
+        topic_set = topic_tokens(topic)
+        title_set = topic_tokens(title)
         recent = state["episodes"][-HISTORY_LIMIT:]
         duplicate = False
+        duplicate_reason = ""
         for old in recent:
-            old_ref = re.sub(r"[^a-z0-9]", "", old.get("reference", "").lower())
-            old_topic = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("topic", "").lower())
-            old_title = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("title_ml", "").lower())
-            if ref_key and ref_key == old_ref or topic_key and topic_key == old_topic or title_key and title_key == old_title:
+            old_topic = topic_tokens(old.get("topic", ""))
+            old_title = topic_tokens(old.get("title_ml", ""))
+            old_answer = topic_tokens(old.get("answer", ""))
+            old_topic_title = old_topic | old_title
+            candidate_topic_title = topic_set | title_set
+            overlap = len(candidate_topic_title & old_topic_title) / max(1, min(len(candidate_topic_title), len(old_topic_title)))
+            same_topic = overlap >= 0.60 and bool(candidate_topic_title & old_topic_title)
+            same_answer = bool(topic_set & old_answer) and len(topic_set & old_answer) >= 2
+            if chapter_key(reference) == chapter_key(old.get("reference", "")) or same_topic or same_answer:
                 duplicate = True
+                duplicate_reason = old.get("topic", "previous episode")
                 break
         if duplicate:
-            print("Duplicate topic/reference/title detected; requesting a fresh mystery.", flush=True)
-            prompt += "\nPrevious attempt was rejected as duplicate. Choose a completely different person/event and passage."
+            print(f"Repeated Bible Mystery detected ({duplicate_reason}); requesting a fresh topic.", flush=True)
+            prompt += "\nPrevious attempt was rejected because it repeats an earlier person, event, answer, or Bible chapter. Choose an unrelated biblical subject and a different chapter."
             continue
         c["topic"], c["title_ml"], c["reference"] = topic, title, reference
         return c
@@ -273,12 +298,8 @@ def main():
     imgs, auds = [], []
     narrator = bs.Narrator()
     for i, scene in enumerate(c["scenes"]):
-        if os.environ.get("HD_IMAGES", "0").strip() == "1":
-            img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
-        else:
-            # Keep the currently scheduled daily workflow on its proven image path
-            # until the HD preview is reviewed and explicitly promoted.
-            img = bs.fetch_image(scene["image"], WORK / f"scene_{i}.png")
+        # Always use scene-specific HD generation. Never fall back to generic stock imagery.
+        img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
         # Apply a restrained Shorts grade: lift dark scenes and retain natural skin/earth tones.
         from PIL import ImageEnhance, ImageFilter
         graded = Image.open(img).convert("RGB")
