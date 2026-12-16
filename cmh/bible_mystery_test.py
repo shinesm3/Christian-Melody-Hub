@@ -103,18 +103,18 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
 """
 
     last_error = None
-    for attempt in range(1, 9):
+    for attempt in range(1, 4):
         try:
             c = bs.llm(prompt)
         except SystemExit as exc:
             last_error = str(exc)
-            print(f"Text model providers unavailable on attempt {attempt}/8: {last_error}", flush=True)
-            if attempt < 8:
-                time.sleep(min(10 * attempt, 45))
-            continue
+            print(f"Text model providers unavailable on attempt {attempt}/3: {last_error}", flush=True)
+            # bs.llm already tried every configured provider. Repeating the same
+            # failed provider list cannot repair an outage and wastes runner time.
+            break
         except Exception as exc:
             last_error = repr(exc)
-            print(f"Text generation error on attempt {attempt}/8: {last_error}", flush=True)
+            print(f"Text generation error on attempt {attempt}/3: {last_error}", flush=True)
             if attempt < 8:
                 time.sleep(min(10 * attempt, 45))
             continue
@@ -176,7 +176,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         return c
 
     raise RuntimeError(
-        "Could not generate a unique validated Bible Mystery after 8 attempts. "
+        "Could not generate a unique validated Bible Mystery after 3 attempts. "
         f"Last provider error: {last_error or 'No valid unique response returned'}. "
         "No video was uploaded."
     )
