@@ -1,4 +1,4 @@
-import os, re, json, hashlib, subprocess
+import os, re, json, hashlib, subprocess, time
 from pathlib import Path
 import requests
 from PIL import Image, ImageEnhance, ImageFilter
@@ -17,6 +17,60 @@ def load_state():
         data = {}
     data.setdefault("episodes", [])
     return data
+
+def mystery_llm(prompt):
+    """Mystery-only text generation. Gemini first, then Groq with enough output room.
+
+    Kept local to this script so bible_story.llm() (shared by other workflows) is unchanged.
+    The Groq call raises max_completion_tokens and lowers reasoning_effort so the JSON
+    is not cut off before it finishes (the cause of the run #9 json_validate_failed error).
+    """
+    gkey = os.environ.get("GEMINI_API_KEY")
+    for m in bs.MODELS:
+        for _ in range(2):
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{m.strip()}:generateContent",
+                    params={"key": gkey},
+                    json={"contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}},
+                    timeout=120)
+                if r.status_code == 200:
+                    d = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                    return d[0] if isinstance(d, list) else d
+                print("Gemini", m, r.status_code, flush=True)
+            except Exception as e:
+                print("Gemini", m, "error:", e, flush=True)
+            time.sleep(8)
+
+    gk = os.environ.get("GROQ_API_KEY")
+    if gk:
+        groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+        for attempt in range(1, 4):
+            try:
+                r = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {gk}"},
+                    json={"model": groq_model,
+                          "messages": [{"role": "user", "content": prompt}],
+                          "response_format": {"type": "json_object"},
+                          "max_completion_tokens": 8192,
+                          "reasoning_effort": "low"},
+                    timeout=120)
+                if r.status_code != 200:
+                    print("Groq", groq_model, r.status_code, r.text[:500], flush=True)
+                    if r.status_code not in (408, 429, 500, 502, 503, 504):
+                        break
+                    if attempt < 3:
+                        time.sleep(5 * attempt)
+                        continue
+                    break
+                return json.loads(r.json()["choices"][0]["message"]["content"])
+            except Exception as e:
+                print("Groq attempt %d/3 error:" % attempt, e, flush=True)
+                if attempt < 3:
+                    time.sleep(5 * attempt)
+    raise RuntimeError("All text models failed for Bible Mystery generation. Nothing uploaded.")
 
 def generate_episode(state):
     history = state["episodes"][-HISTORY_LIMIT:]
@@ -53,7 +107,7 @@ Each scene narration must be a contiguous part of the full narration, in order. 
 For every scene image, write a detailed, scene-specific English visual prompt: show the actual biblical person or event being narrated, the correct ancient setting, period-appropriate clothing and props, meaningful action, and a distinct camera composition. Avoid generic empty corridors, random silhouettes, unrelated people, repeated backgrounds, modern objects, text, logos, and watermarks. Use cinematic historical-drama realism with natural faces, rich but believable colors, visible subject detail, balanced exposure, soft volumetric light, and a clear focal subject.
 """
     for attempt in range(5):
-        c = bs.llm(prompt)
+        c = mystery_llm(prompt)
         if not isinstance(c, dict):
             continue
         topic = str(c.get("topic", "")).strip()
@@ -63,22 +117,22 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
         if not (topic and title and reference and answer and
-                re.search(r"[\u0d00-\u0d7f]", narration) and
+                re.search(r"[ഀ-ൿ]", narration) and
                 55 <= len(narration.split()) <= 140 and len(scenes) == 3):
             continue
-        if not all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
+        if not all(re.search(r"[ഀ-ൿ]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
             continue
         if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
             continue
         ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
-        topic_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", topic.lower())
-        title_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", title.lower())
+        topic_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", topic.lower())
+        title_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", title.lower())
         recent = state["episodes"][-HISTORY_LIMIT:]
         duplicate = False
         for old in recent:
             old_ref = re.sub(r"[^a-z0-9]", "", old.get("reference", "").lower())
-            old_topic = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("topic", "").lower())
-            old_title = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("title_ml", "").lower())
+            old_topic = re.sub(r"[^a-z0-9ഀ-ൿ]", "", old.get("topic", "").lower())
+            old_title = re.sub(r"[^a-z0-9ഀ-ൿ]", "", old.get("title_ml", "").lower())
             if ref_key and ref_key == old_ref or topic_key and topic_key == old_topic or title_key and title_key == old_title:
                 duplicate = True
                 break
@@ -129,7 +183,6 @@ def fetch_mystery_image(prompt, out):
                     print("Pollinations credentials are not accepted; trying the verified HD Pixabay photo fallback.", flush=True)
                     break
                 if attempt < 3:
-                    import time
                     time.sleep(8 * attempt)
                     continue
                 response.raise_for_status()
@@ -164,7 +217,6 @@ def fetch_mystery_image(prompt, out):
             if attempt == 3:
                 print("HD attempts exhausted; switching to the proven scene image path.", flush=True)
                 break
-            import time
             time.sleep(8 * attempt)
 
     print("Pollinations HD image generation was unavailable; falling back to the proven scene image path.", flush=True)
@@ -225,7 +277,6 @@ def main():
         # Always use scene-specific HD generation. Never fall back to generic stock imagery.
         img = fetch_mystery_image(scene["image"], WORK / f"scene_{i}.png")
         # Apply a restrained Shorts grade: lift dark scenes and retain natural skin/earth tones.
-        from PIL import ImageEnhance, ImageFilter
         graded = Image.open(img).convert("RGB")
         graded = ImageEnhance.Brightness(graded).enhance(1.12)
         graded = ImageEnhance.Contrast(graded).enhance(1.08)
@@ -260,10 +311,20 @@ def main():
     report = {"topic":c["topic"],"title_ml":c["title_ml"],"reference":c["reference"],
               "answer":c["answer"],"narration":c["narration"],"hashtags":c.get("hashtags",[])}
     (WORK/"episode_review.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+    mode = os.environ.get("MODE", "test").strip().lower()
+    if mode == "preview":
+        report["preview_only"] = True
+        report["youtube_privacy"] = "not uploaded"
+        (WORK / "episode_review.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print(f"PREVIEW VIDEO READY: {WORK / 'bible_mystery_test.mp4'} (not uploaded to YouTube)", flush=True)
+        return
+
     # Upload only this Bible Mystery workflow's finished video as UNLISTED.
     # Reuse the repository's existing channel verification and upload implementation.
     import bot as channel_bot
-    channel_bot.MODE = os.environ.get("MODE", "test").strip().lower()  # test=unlisted; live=public
+    channel_bot.MODE = mode  # test=unlisted; live=public
     if channel_bot.MODE not in ("test", "live"):
         raise RuntimeError("MODE must be test or live; refusing upload.")
     privacy = "public" if channel_bot.MODE == "live" else "unlisted"
@@ -294,3 +355,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
