@@ -1,9 +1,7 @@
 name: CMH Bible Mystery - Daily Public Uploads
 
 on:
-  schedule:
-    # Every 2 hours from 6 AM through 10 PM India time (UTC+5:30).
-    - cron: "30 0,2,4,6,8,10,12,14,16 * * *"
+  # Native schedule removed; cron-job.org will trigger this workflow via workflow_dispatch.
   workflow_dispatch:
     inputs:
       privacy:
