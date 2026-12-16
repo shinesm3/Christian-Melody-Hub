@@ -27,14 +27,14 @@ def generate_episode(state):
     used_chapters = set()
 
     def topic_tokens(value):
-        words = re.findall(r"[a-z0-9]+|[\\u0d00-\\u0d7f]+", str(value).lower())
+        words = re.findall(r"[a-z0-9]+|[\u0d00-\u0d7f]+", str(value).lower())
         stop = {"the", "and", "of", "a", "an", "in", "to", "story", "mystery", "secret"}
         return {word for word in words if len(word) > 1 and word not in stop}
 
     def chapter_key(value):
         value = re.sub(r"[:：].*$", "", str(value).lower()).strip()
-        value = re.sub(r"\\s+", " ", value)
-        return re.sub(r"[^a-z0-9\\u0d00-\\u0d7f]", "", value)
+        value = re.sub(r"\s+", " ", value)
+        return re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", value)
 
     for ref in used_refs:
         used_chapters.add(chapter_key(ref))
@@ -120,7 +120,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             continue
 
         if not isinstance(c, dict):
-            prompt += "\\nReturn a single JSON object with all required fields. Do not return a list or prose."
+            prompt += "\nReturn a single JSON object with all required fields. Do not return a list or prose."
             continue
         topic = str(c.get("topic", "")).strip()
         title = str(c.get("title_ml", "")).strip()
@@ -129,23 +129,23 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
         if not (topic and title and reference and answer and
-                re.search(r"[\\u0d00-\\u0d7f]", narration) and
+                re.search(r"[\u0d00-\u0d7f]", narration) and
                 55 <= len(narration.split()) <= 140 and len(scenes) == 3):
-            prompt += "\\nThe previous response failed validation. Return exactly 3 complete scenes and a 75-105 word Malayalam narration."
+            prompt += "\nThe previous response failed validation. Return exactly 3 complete scenes and a 75-105 word Malayalam narration."
             continue
         if not all(
-            re.search(r"[\\u0d00-\\u0d7f]", str(s.get("narration", "")))
+            re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", "")))
             and len(str(s.get("image", "")).strip()) >= 80
             for s in scenes
         ):
-            prompt += "\\nEach of the three scenes needs Malayalam narration and a detailed scene-specific English image prompt of at least 80 characters."
+            prompt += "\nEach of the three scenes needs Malayalam narration and a detailed scene-specific English image prompt of at least 80 characters."
             continue
-        image_prompts = [re.sub(r"\\W+", " ", str(s.get("image", "")).lower()).strip() for s in scenes]
+        image_prompts = [re.sub(r"\W+", " ", str(s.get("image", "")).lower()).strip() for s in scenes]
         if len(set(image_prompts)) != len(image_prompts):
-            prompt += "\\nThe scene image prompts were repeated. Write three distinctly different prompts matching the narration of each scene."
+            prompt += "\nThe scene image prompts were repeated. Write three distinctly different prompts matching the narration of each scene."
             continue
         if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
-            prompt += "\\nThe three scene narrations must concatenate exactly to the full narration. Correct this."
+            prompt += "\nThe three scene narrations must concatenate exactly to the full narration. Correct this."
             continue
 
         topic_set = topic_tokens(topic)
@@ -166,7 +166,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         if duplicate_reason:
             print(f"Repeated Bible Mystery detected ({duplicate_reason}); selecting a fresh suggested subject.", flush=True)
             prompt += (
-                f"\\nIMPORTANT: Your last response repeated {duplicate_reason}. "
+                f"\nIMPORTANT: Your last response repeated {duplicate_reason}. "
                 f"Do not use that person, answer, event, or chapter. "
                 f"Choose a different subject from this fresh list: {json.dumps(unused_pool[attempt % len(unused_pool):] + unused_pool[:attempt % len(unused_pool)], ensure_ascii=False)}"
             )
