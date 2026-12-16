@@ -94,7 +94,8 @@ def fetch_mystery_image(prompt, out):
     """Generate premium 9:16 artwork and reject undersized provider responses."""
     api_key = os.environ.get("POLLINATIONS_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("POLLINATIONS_API_KEY is missing; refusing to publish low-quality fallback images.")
+        print("Pollinations HD key is missing; using the image path from the successful Mystery run.", flush=True)
+        return bs.fetch_image(prompt, out)
 
     from io import BytesIO
     import random
@@ -170,10 +171,8 @@ def fetch_mystery_image(prompt, out):
             import time
             time.sleep(8 * attempt)
 
-    raise RuntimeError(
-        "Pollinations HD image generation is unavailable. No generic stock-image fallback is allowed; "
-        "stopping before upload to protect visual relevance."
-    )
+    print("Pollinations HD image generation was unavailable; falling back to the proven scene image path.", flush=True)
+    return bs.fetch_image(prompt, out)
 
 
 def make_mystery_music(total, out):
