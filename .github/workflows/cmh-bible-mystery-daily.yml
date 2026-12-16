@@ -4,6 +4,8 @@ on:
   schedule:
     # 9 AM, 12 PM, 3 PM and 6 PM India Standard Time (UTC+5:30)
     - cron: "30 3,6,9,12 * * *"
+    # One-time 2 PM IST unlisted upload on 16 December 2026; date guard prevents annual reruns.
+    - cron: "30 8 16 12 *"
   workflow_dispatch:
     inputs:
       privacy:
@@ -29,6 +31,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+      - name: Guard one-time unlisted upload date
+        id: one_time_guard
+        if: github.event.schedule == '30 8 16 12 *'
+        run: |
+          if [ "$(TZ=Asia/Kolkata date +%F)" = "2026-12-16" ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::One-time 16 December 2026 upload window has passed; skipping."
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -60,9 +72,10 @@ jobs:
       - name: Validate Python syntax
         run: python -m py_compile cmh/bible_story.py cmh/bible_mystery_test.py
 
-      - name: Generate and publish one unique Public Bible Mystery
+      - name: Generate and publish one unique Bible Mystery
+        if: github.event.schedule != '30 8 16 12 *' || steps.one_time_guard.outputs.allowed == 'true'
         env:
-          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live' }}
+          MODE: ${{ github.event.schedule == '30 8 16 12 *' && 'test' || (github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live') }}
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
           NFE_STEPS: "16"
