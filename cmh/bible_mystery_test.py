@@ -19,64 +19,15 @@ def load_state():
     return data
 
 def generate_episode(state):
-    import time
-
     history = state["episodes"][-HISTORY_LIMIT:]
     used_refs = [x.get("reference", "") for x in history]
     used_topics = [x.get("topic", "") for x in history]
-    used_chapters = set()
-
-    def topic_tokens(value):
-        words = re.findall(r"[a-z0-9]+|[\u0d00-\u0d7f]+", str(value).lower())
-        stop = {"the", "and", "of", "a", "an", "in", "to", "story", "mystery", "secret"}
-        return {word for word in words if len(word) > 1 and word not in stop}
-
-    def chapter_key(value):
-        value = re.sub(r"[:：].*$", "", str(value).lower()).strip()
-        value = re.sub(r"\s+", " ", value)
-        return re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", value)
-
-    for ref in used_refs:
-        used_chapters.add(chapter_key(ref))
-
-    # Curated fallback subjects ensure the model has concrete, unused choices
-    # instead of repeatedly inventing variations of the same familiar stories.
-    topic_pool = [
-        ("Balaam's donkey speaks", "Numbers 22"),
-        ("The bronze serpent in the wilderness", "Numbers 21"),
-        ("Rahab hides the spies", "Joshua 2"),
-        ("The sun stands still", "Joshua 10"),
-        ("Deborah and Barak", "Judges 4"),
-        ("Gideon's fleece", "Judges 6"),
-        ("Ruth's loyalty at the threshing floor", "Ruth 3"),
-        ("The ark captured by the Philistines", "1 Samuel 4"),
-        ("Jonathan's secret attack", "1 Samuel 14"),
-        ("David spares Saul in the cave", "1 Samuel 24"),
-        ("Solomon's judgment between two mothers", "1 Kings 3"),
-        ("Elijah and the widow's flour and oil", "1 Kings 17"),
-        ("Elisha and the floating axe head", "2 Kings 6"),
-        ("Naaman washes in the Jordan", "2 Kings 5"),
-        ("Esther approaches the king", "Esther 5"),
-        ("Daniel interprets the writing on the wall", "Daniel 5"),
-        ("Jonah and the plant", "Jonah 4"),
-        ("The friends lower a man through the roof", "Mark 2"),
-        ("Jesus calms the storm", "Mark 4"),
-        ("The widow's two small coins", "Mark 12"),
-        ("Peter escapes from prison", "Acts 12"),
-        ("Paul and Silas sing in prison", "Acts 16"),
-        ("Eutychus falls from the window", "Acts 20"),
-    ]
-    unused_pool = [(topic, ref) for topic, ref in topic_pool if chapter_key(ref) not in used_chapters]
-    if not unused_pool:
-        unused_pool = topic_pool
-
     prompt = f"""
 Create ONE original Bible Mystery YouTube Short for Christian Melody Hub.
 Language: natural spoken Malayalam, Malayalam script.
 Audience: Malayalam-speaking Christian viewers.
-Choose ONE subject from the suggested unused subjects below, or another genuinely different biblical person, event, object, place, or unusual detail.
-Suggested subjects and chapters (prefer the first unused one): {json.dumps(unused_pool[:12], ensure_ascii=False)}
-Do not choose any already-used topic, answer, person, event, or Bible chapter.
+Choose a genuinely different biblical person, event, object, place, or unusual detail.
+Do not choose any already-used topic or passage.
 Previously used references: {json.dumps(used_refs, ensure_ascii=False)}
 Previously used topics: {json.dumps(used_topics, ensure_ascii=False)}
 The mystery must be answerable directly from the cited Bible passage. Do not invent details,
@@ -101,105 +52,43 @@ Return JSON only:
 Each scene narration must be a contiguous part of the full narration, in order. Three scene narrations together must equal narration exactly.
 For every scene image, write a detailed, scene-specific English visual prompt: show the actual biblical person or event being narrated, the correct ancient setting, period-appropriate clothing and props, meaningful action, and a distinct camera composition. Avoid generic empty corridors, random silhouettes, unrelated people, repeated backgrounds, modern objects, text, logos, and watermarks. Use cinematic historical-drama realism with natural faces, rich but believable colors, visible subject detail, balanced exposure, soft volumetric light, and a clear focal subject.
 """
-
-    last_error = None
-    for attempt in range(1, 4):
-        try:
-            c = bs.llm(prompt)
-        except SystemExit as exc:
-            last_error = str(exc)
-            print(f"Text model providers unavailable on attempt {attempt}/3: {last_error}", flush=True)
-            # bs.llm already tried every configured provider. Repeating the same
-            # failed provider list cannot repair an outage and wastes runner time.
-            break
-        except Exception as exc:
-            last_error = repr(exc)
-            print(f"Text generation error on attempt {attempt}/3: {last_error}", flush=True)
-            if attempt < 3:
-                time.sleep(min(10 * attempt, 30))
-            continue
-
+    for attempt in range(5):
+        c = bs.llm(prompt)
         if not isinstance(c, dict):
-            print(f"Attempt {attempt}/3 rejected: provider did not return a JSON object.", flush=True)
-            prompt += "\\nReturn a single JSON object with all required fields. Do not return a list or prose."
             continue
         topic = str(c.get("topic", "")).strip()
         title = str(c.get("title_ml", "")).strip()
         reference = str(c.get("reference", "")).strip()
         answer = str(c.get("answer", "")).strip()
+        narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
-        if not isinstance(scenes, list) or len(scenes) != 3 or not all(isinstance(scene, dict) for scene in scenes):
-            print(f"Attempt {attempt}/3 rejected: expected exactly 3 scene objects.", flush=True)
-            prompt += "\\nReturn exactly 3 scene objects, each with narration and image fields."
+        if not (topic and title and reference and answer and
+                re.search(r"[\u0d00-\u0d7f]", narration) and
+                55 <= len(narration.split()) <= 140 and len(scenes) == 3):
             continue
-
-        scene_narrations = [str(scene.get("narration", "")).strip() for scene in scenes]
-        image_texts = [str(scene.get("image", "")).strip() for scene in scenes]
-        if not (topic and title and reference and answer):
-            print(f"Attempt {attempt}/3 rejected: topic, Malayalam title, Bible reference, or answer is missing.", flush=True)
-            prompt += "\\nInclude a non-empty topic, Malayalam title, precise Bible reference, and concise answer."
+        if not all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
             continue
-        if not all(re.search(r"[\\u0d00-\\u0d7f]", text) for text in scene_narrations):
-            print(f"Attempt {attempt}/3 rejected: at least one scene narration is missing Malayalam text.", flush=True)
-            prompt += "\\nEach of the three scene narrations must contain natural Malayalam script."
+        if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
             continue
-        if not all(len(image) >= 80 for image in image_texts):
-            print(f"Attempt {attempt}/3 rejected: at least one scene image prompt is shorter than 80 characters.", flush=True)
-            prompt += "\\nEach scene needs a detailed, distinct English image prompt of at least 80 characters."
-            continue
-
-        image_prompts = [re.sub(r"\\W+", " ", image.lower()).strip() for image in image_texts]
-        if len(set(image_prompts)) != len(image_prompts):
-            print(f"Attempt {attempt}/3 rejected: scene image prompts are repeated.", flush=True)
-            prompt += "\\nWrite three distinctly different image prompts that match each scene."
-            continue
-
-        # Scene audio is what the viewer hears. Use the scene text as the canonical
-        # narration so harmless punctuation or spacing differences in the model's
-        # separate full-narration field cannot reject an otherwise usable episode.
-        narration = " ".join(scene_narrations)
-        word_count = len(narration.split())
-        if not (55 <= word_count <= 140):
-            print(f"Attempt {attempt}/3 rejected: scene narration has {word_count} words; expected 55-140.", flush=True)
-            prompt += "\\nThe three Malayalam scene narrations together must contain 75-105 words."
-            continue
-        if str(c.get("narration", "")).strip() and re.sub(r"\\s+", " ", str(c.get("narration", "")).strip()) != re.sub(r"\\s+", " ", narration):
-            print("Full narration differed from scene audio; using the combined scene narration.", flush=True)
-        c["narration"] = narration
-        c["scenes"] = [dict(scene, narration=scene_narrations[i], image=image_texts[i]) for i, scene in enumerate(scenes)]
-
-        topic_set = topic_tokens(topic)
-        title_set = topic_tokens(title)
-        candidate_topic_title = topic_set | title_set
-        duplicate_reason = ""
-        for old in history:
-            old_topic = topic_tokens(old.get("topic", ""))
-            old_title = topic_tokens(old.get("title_ml", ""))
-            old_answer = topic_tokens(old.get("answer", ""))
-            old_topic_title = old_topic | old_title
-            overlap = len(candidate_topic_title & old_topic_title) / max(1, min(len(candidate_topic_title), len(old_topic_title)))
-            same_topic = overlap >= 0.60 and bool(candidate_topic_title & old_topic_title)
-            same_answer = bool(topic_set & old_answer) and len(topic_set & old_answer) >= 2
-            if chapter_key(reference) == chapter_key(old.get("reference", "")) or same_topic or same_answer:
-                duplicate_reason = old.get("topic", "previous episode")
+        ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
+        topic_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", topic.lower())
+        title_key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", title.lower())
+        recent = state["episodes"][-HISTORY_LIMIT:]
+        duplicate = False
+        for old in recent:
+            old_ref = re.sub(r"[^a-z0-9]", "", old.get("reference", "").lower())
+            old_topic = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("topic", "").lower())
+            old_title = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", old.get("title_ml", "").lower())
+            if ref_key and ref_key == old_ref or topic_key and topic_key == old_topic or title_key and title_key == old_title:
+                duplicate = True
                 break
-        if duplicate_reason:
-            print(f"Repeated Bible Mystery detected ({duplicate_reason}); selecting a fresh suggested subject.", flush=True)
-            prompt += (
-                f"\nIMPORTANT: Your last response repeated {duplicate_reason}. "
-                f"Do not use that person, answer, event, or chapter. "
-                f"Choose a different subject from this fresh list: {json.dumps(unused_pool[attempt % len(unused_pool):] + unused_pool[:attempt % len(unused_pool)], ensure_ascii=False)}"
-            )
+        if duplicate:
+            print("Duplicate topic/reference/title detected; requesting a fresh mystery.", flush=True)
+            prompt += "\nPrevious attempt was rejected as duplicate. Choose a completely different person/event and passage."
             continue
-
         c["topic"], c["title_ml"], c["reference"] = topic, title, reference
         return c
-
-    raise RuntimeError(
-        "Could not generate a unique validated Bible Mystery after 3 attempts. "
-        f"Last provider error: {last_error or 'No valid unique response returned'}. "
-        "No video was uploaded."
-    )
+    raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
 
 def fetch_mystery_image(prompt, out):
     """Generate premium 9:16 artwork and reject undersized provider responses."""
