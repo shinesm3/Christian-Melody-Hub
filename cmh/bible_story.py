@@ -65,14 +65,14 @@ def load():
 def llm(prompt):
     key = os.environ.get("GEMINI_API_KEY")
     for m in MODELS:
-        for _ in range(2):
+        for _ in range(1):
             try:
                 r = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{m.strip()}:generateContent",
                     params={"key": key},
                     json={"contents": [{"parts": [{"text": prompt}]}],
-                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}},
-                    timeout=120)
+                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.55, "maxOutputTokens": 4096}},
+                    timeout=(15, 60))
                 if r.status_code == 200:
                     d = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
                     return d[0] if isinstance(d, list) else d
@@ -83,13 +83,15 @@ def llm(prompt):
     gk = os.environ.get("GROQ_API_KEY")
     if gk:
         groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
-        for attempt in range(1, 4):
+        for attempt in range(1, 3):
             try:
                 r = requests.post("https://api.groq.com/openai/v1/chat/completions",
                                   headers={"Authorization": f"Bearer {gk}"},
                                   json={"model": groq_model,
                                         "messages": [{"role": "user", "content": prompt}],
-                                        "response_format": {"type": "json_object"}}, timeout=120)
+                                        "response_format": {"type": "json_object"},
+                                        "max_completion_tokens": 8192,
+                                        "reasoning_effort": "low"}, timeout=(15, 60))
                 if r.status_code != 200:
                     print("Groq", groq_model, r.status_code, r.text[:500], flush=True)
                     if r.status_code not in (408, 429, 500, 502, 503, 504):
