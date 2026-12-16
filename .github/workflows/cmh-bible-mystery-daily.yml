@@ -5,6 +5,15 @@ on:
     # 9 AM, 12 PM, 3 PM and 6 PM India Standard Time (UTC+5:30)
     - cron: "30 3,6,9,12 * * *"
   workflow_dispatch:
+    inputs:
+      privacy:
+        description: Upload visibility for a manual run
+        required: true
+        type: choice
+        default: unlisted
+        options:
+          - unlisted
+          - public
 
 permissions:
   contents: write
@@ -53,7 +62,7 @@ jobs:
 
       - name: Generate and publish one unique Public Bible Mystery
         env:
-          MODE: live
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.privacy == 'unlisted' && 'test' || 'live' }}
           VOICE_ENGINE: indicf5
           REQUIRE_CLONE: "1"
           NFE_STEPS: "16"
