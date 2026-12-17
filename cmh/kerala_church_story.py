@@ -163,34 +163,68 @@ def run(command):
     subprocess.run([str(part) for part in command], check=True)
 
 
-def fetch_scene(prompt, output):
-    """Require a real generated illustration; never silently use a generic fallback."""
-    from urllib.parse import quote
-    api_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
-    url = "https://gen.pollinations.ai/image/" + quote(prompt, safe="")
-    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-    response = requests.get(url, params={"model": "black-forest-labs/flux.1.1-pro",
-                                         "width": 896, "height": 1600, "nologo": "true", "safe": "true"},
-                            headers=headers, timeout=240)
-    response.raise_for_status()
-    if not response.headers.get("content-type", "").lower().startswith("image/"):
-        raise RuntimeError("Illustration service did not return an image.")
+_WIKIMEDIA_USED = set()
+_CURRENT_CHURCH_QUERY = ""
+
+def _finish_scene_image(data, output):
     from io import BytesIO
     import numpy as np
-    image = Image.open(BytesIO(response.content)).convert("RGB")
-    if image.width < 800 or image.height < 1400 or float(np.asarray(image).std()) < 18:
-        raise RuntimeError(f"Illustration failed quality gate: {image.width}x{image.height} or low detail.")
-    # Crop to a true Shorts frame and resize once with a high-quality filter.
-    target_ratio = W / H
-    crop_w = min(image.width, round(image.height * target_ratio))
-    crop_h = min(image.height, round(image.width / target_ratio))
-    left, top = (image.width - crop_w) // 2, (image.height - crop_h) // 2
-    image.crop((left, top, left + crop_w, top + crop_h)).resize(
-        (W, H), Image.Resampling.LANCZOS
-    ).save(output, "PNG", optimize=True)
-    return output
+    image = Image.open(BytesIO(data)).convert("RGB")
+    if image.width < 650 or image.height < 650 or float(np.asarray(image).std()) < 15:
+        raise RuntimeError("Scene image failed quality gate")
+    ratio = W / H
+    cw, ch = min(image.width, round(image.height * ratio)), min(image.height, round(image.width / ratio))
+    left, top = (image.width-cw)//2, (image.height-ch)//2
+    image.crop((left, top, left+cw, top+ch)).resize((W,H), Image.Resampling.LANCZOS).save(output, "PNG", optimize=True)
 
-
+def fetch_scene(prompt, output):
+    """Try both Pollinations endpoints, then source a real Commons church photo."""
+    from urllib.parse import quote
+    api_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
+    headers = {"Authorization": "Bearer " + api_key} if api_key else {}
+    urls = [
+        ("https://gen.pollinations.ai/image/" + quote(prompt, safe=""),
+         {"model":"black-forest-labs/flux.1.1-pro","width":896,"height":1600,"nologo":"true","safe":"true"}),
+        ("https://image.pollinations.ai/prompt/" + quote(prompt, safe=""),
+         {"model":"flux","width":896,"height":1600,"nologo":"true"}),
+    ]
+    failures = []
+    for url, params in urls:
+        try:
+            r = requests.get(url, params=params, headers=headers, timeout=180)
+            if r.ok and r.headers.get("content-type","").lower().startswith("image/"):
+                _finish_scene_image(r.content, output)
+                return {"provider":"Pollinations", "attribution":"AI-generated illustration"}
+            failures.append("Pollinations HTTP " + str(r.status_code))
+        except Exception as e:
+            failures.append("Pollinations " + type(e).__name__)
+    try:
+        r = requests.get("https://commons.wikimedia.org/w/api.php",
+            params={"action":"query","format":"json","generator":"search",
+                    "gsrsearch":"filetype:bitmap " + _CURRENT_CHURCH_QUERY,
+                    "gsrnamespace":6,"gsrlimit":30,"prop":"imageinfo",
+                    "iiprop":"url|extmetadata","iiurlwidth":1600},
+            headers={"User-Agent":"ChristianMelodyHubPreview/1.0 (church history video)"},timeout=45)
+        r.raise_for_status()
+        pages=r.json().get("query",{}).get("pages",{})
+        for page in pages.values():
+            info=(page.get("imageinfo") or [{}])[0]
+            thumb=info.get("thumburl")
+            title=page.get("title","")
+            if not thumb or title in _WIKIMEDIA_USED: continue
+            meta=info.get("extmetadata",{})
+            lic=meta.get("LicenseShortName",{}).get("value","License not stated")
+            artist=re.sub("<[^>]+>","",meta.get("Artist",{}).get("value","Unknown author"))
+            img=requests.get(thumb,headers={"User-Agent":"ChristianMelodyHubPreview/1.0"},timeout=60)
+            img.raise_for_status()
+            _finish_scene_image(img.content,output)
+            _WIKIMEDIA_USED.add(title)
+            name=title.replace("File:","")
+            return {"provider":"Wikimedia Commons","attribution":name+" — "+artist+" — "+lic+"; "+thumb}
+        raise RuntimeError("No distinct Commons images found")
+    except Exception as e:
+        failures.append("Wikimedia Commons " + type(e).__name__ + ": " + str(e))
+    raise RuntimeError("Could not fetch scene illustration: " + "; ".join(failures))
 def caption_font(size):
     candidates = [
         Path(os.getenv("MALAYALAM_FONT", "")),
@@ -284,11 +318,13 @@ def render_preview(church_id=None):
     story = generate(church)
     voice = quiz.Voice()  # Existing IndicF5 reference voice; no alternate voice fallback.
 
-    images, audios = [], []
+    global _CURRENT_CHURCH_QUERY
+    _CURRENT_CHURCH_QUERY = church["name"] + " " + church["location"] + " " + church["district"] + " Kerala"
+    images, audios, image_credits = [], [], []
     for index, scene in enumerate(story["scenes"], start=1):
         image_path = OUT / f"scene_{index:02d}.png"
         image_prompt = STYLE + scene["image_prompt"]
-        fetch_scene(image_prompt, image_path)
+        image_credits.append(fetch_scene(image_prompt, image_path))
         audio_path = OUT / f"narration_{index:02d}.wav"
         seconds = voice.speak(scene["narration"], audio_path)
         images.append(image_path)
@@ -353,11 +389,12 @@ def render_preview(church_id=None):
         "title_ml": story["title_ml"],
         "narration_ml": story["narration"],
         "sources": church["sources"],
+        "scene_image_credits": image_credits,
         "editorial_caution": church["caution"],
         "duration_seconds": round(total_seconds, 2),
         "frame": "1080x1920",
         "voice": "Existing IndicF5 cloned voice",
-        "upload": "Not uploaded; local preview only",
+        "upload": "Not uploaded to YouTube; GitHub review artifact only",
         "file": str(final.resolve()),
     }
     (OUT / "review_packet.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
