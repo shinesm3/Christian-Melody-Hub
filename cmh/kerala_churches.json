@@ -1,0 +1,32 @@
+{
+  "series": "Kerala Church Stories",
+  "language": "Malayalam",
+  "churches": [
+    {
+      "id": "st-francis-fort-kochi",
+      "name": "St. Francis Church",
+      "district": "Ernakulam",
+      "location": "Fort Kochi, Kerala",
+      "tradition": "Church of South India",
+      "episode_angle": "A church that witnessed several eras of Kochi's history",
+      "verified_facts": [
+        "Kerala Tourism dates the church's history to 1503 and says it was first built of wood and mud.",
+        "Kerala Tourism records that the church was reconstructed and reopened in 1516, dedicated to Santo Antonio.",
+        "Vasco da Gama was buried at the church after his death in Kochi in 1524; his remains were later taken to Portugal.",
+        "Kerala Tourism records that the Dutch took control of the church in 1663 and that it later came under British control; the Church of South India took over its management in 1949."
+      ],
+      "caution": "Describe dates and changes as recorded by Kerala Tourism. Do not imply that the church's current appearance is unchanged from 1503, invent scenes or dialogue, or portray contested claims as certain.",
+      "sources": [
+        {
+          "title": "St. Francis Church, Kochi — Kerala Tourism",
+          "url": "https://www.keralatourism.org/kochi/st-francis-church.php"
+        },
+        {
+          "title": "St. Francis Church, Fort Kochi — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/st-francis-church-kochi/167/"
+        }
+      ]
+    }
+  ]
+}
+

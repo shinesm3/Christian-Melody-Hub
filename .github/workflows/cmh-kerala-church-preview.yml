@@ -1,0 +1,82 @@
+name: CMH Kerala Church Story Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      church_id:
+        description: Curated church record to preview
+        required: true
+        type: choice
+        options:
+          - st-francis-fort-kochi
+        default: st-francis-fort-kochi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmh-kerala-church-preview
+  cancel-in-progress: false
+
+jobs:
+  render-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install FFmpeg and Malayalam fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig libraqm-dev libfribidi-dev
+
+      - name: Cache IndicF5 model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: cmh-kerala-story-indicf5-${{ runner.os }}-${{ hashFiles('cmh/kerala_church_story.py') }}
+          restore-keys: |
+            cmh-kerala-story-indicf5-${{ runner.os }}-
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy pillow requests
+
+      - name: Validate preview files
+        run: |
+          python -m py_compile cmh/kerala_church_story.py
+          python -m json.tool cmh/kerala_churches.json > /dev/null
+
+      - name: Render preview only
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
+          VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
+          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
+          NFE_STEPS: "32"
+          VOICE_SPEED: "0.82"
+          PYTHONUNBUFFERED: "1"
+          MALAYALAM_FONT: /usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf
+        run: python -u cmh/kerala_church_story.py --preview --church-id "${{ inputs.church_id }}"
+
+      - name: Share preview MP4 and source review packet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerala-church-story-preview-${{ github.run_id }}
+          path: |
+            work_kerala_church/kerala_church_story_preview.mp4
+            work_kerala_church/review_packet.json
+          if-no-files-found: ignore
+          retention-days: 7
