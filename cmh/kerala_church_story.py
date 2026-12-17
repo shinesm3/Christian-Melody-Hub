@@ -413,9 +413,9 @@ def render_preview(church_id=None):
         music_input = ["-i", music]
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", narration, *music_input,
          "-filter_complex",
-         "[1:a]volume=1.8,acompressor=threshold=0.12:ratio=2.2:attack=15:release=180[voice];"
-         "[2:a]volume=1.3[bed];[bed][voice]sidechaincompress=threshold=0.025:ratio=7:attack=80:release=650[duck];"
-         "[voice][duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=10[a]",
+         "[1:a]volume=1.8,asplit=2[voice_sc][voice_mix];"
+         "[2:a]volume=1.3[bed];[bed][voice_sc]sidechaincompress=threshold=0.025:ratio=7:attack=80:release=650[duck];"
+         "[voice_mix][duck]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5:LRA=10[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", final])
 
     total_seconds = float(subprocess.check_output(
