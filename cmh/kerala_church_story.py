@@ -163,68 +163,111 @@ def run(command):
     subprocess.run([str(part) for part in command], check=True)
 
 
-_WIKIMEDIA_USED = set()
-_CURRENT_CHURCH_QUERY = ""
+def fetch_scene(prompt, output, scene_index=0):
+    """Paint an original Kerala-coast illustration; no external image API is required."""
+    import math
+    import random
+    rng = random.Random(4100 + scene_index)
+    image = Image.new("RGB", (W, H))
+    draw = ImageDraw.Draw(image)
 
-def _finish_scene_image(data, output):
-    from io import BytesIO
-    import numpy as np
-    image = Image.open(BytesIO(data)).convert("RGB")
-    if image.width < 650 or image.height < 650 or float(np.asarray(image).std()) < 15:
-        raise RuntimeError("Scene image failed quality gate")
-    ratio = W / H
-    cw, ch = min(image.width, round(image.height * ratio)), min(image.height, round(image.width / ratio))
-    left, top = (image.width-cw)//2, (image.height-ch)//2
-    image.crop((left, top, left+cw, top+ch)).resize((W,H), Image.Resampling.LANCZOS).save(output, "PNG", optimize=True)
+    # Warm cinematic sky gradient, calm sea and distant hills.
+    top = [(16, 34, 70), (30, 65, 105), (96, 119, 143), (244, 173, 112)]
+    for y in range(H):
+        t = y / H * (len(top) - 1)
+        i, f = int(t), t % 1
+        c1, c2 = top[min(i, len(top)-1)], top[min(i+1, len(top)-1)]
+        color = tuple(round(c1[k] * (1-f) + c2[k] * f) for k in range(3))
+        draw.line((0, y, W, y), fill=color)
 
-def fetch_scene(prompt, output):
-    """Try both Pollinations endpoints, then source a real Commons church photo."""
-    from urllib.parse import quote
-    api_key = os.getenv("POLLINATIONS_API_KEY", "").strip()
-    headers = {"Authorization": "Bearer " + api_key} if api_key else {}
-    urls = [
-        ("https://gen.pollinations.ai/image/" + quote(prompt, safe=""),
-         {"model":"black-forest-labs/flux.1.1-pro","width":896,"height":1600,"nologo":"true","safe":"true"}),
-        ("https://image.pollinations.ai/prompt/" + quote(prompt, safe=""),
-         {"model":"flux","width":896,"height":1600,"nologo":"true"}),
-    ]
-    failures = []
-    for url, params in urls:
-        try:
-            r = requests.get(url, params=params, headers=headers, timeout=180)
-            if r.ok and r.headers.get("content-type","").lower().startswith("image/"):
-                _finish_scene_image(r.content, output)
-                return {"provider":"Pollinations", "attribution":"AI-generated illustration"}
-            failures.append("Pollinations HTTP " + str(r.status_code))
-        except Exception as e:
-            failures.append("Pollinations " + type(e).__name__)
-    try:
-        r = requests.get("https://commons.wikimedia.org/w/api.php",
-            params={"action":"query","format":"json","generator":"search",
-                    "gsrsearch":"filetype:bitmap " + _CURRENT_CHURCH_QUERY,
-                    "gsrnamespace":6,"gsrlimit":30,"prop":"imageinfo",
-                    "iiprop":"url|extmetadata","iiurlwidth":1600},
-            headers={"User-Agent":"ChristianMelodyHubPreview/1.0 (church history video)"},timeout=45)
-        r.raise_for_status()
-        pages=r.json().get("query",{}).get("pages",{})
-        for page in pages.values():
-            info=(page.get("imageinfo") or [{}])[0]
-            thumb=info.get("thumburl")
-            title=page.get("title","")
-            if not thumb or title in _WIKIMEDIA_USED: continue
-            meta=info.get("extmetadata",{})
-            lic=meta.get("LicenseShortName",{}).get("value","License not stated")
-            artist=re.sub("<[^>]+>","",meta.get("Artist",{}).get("value","Unknown author"))
-            img=requests.get(thumb,headers={"User-Agent":"ChristianMelodyHubPreview/1.0"},timeout=60)
-            img.raise_for_status()
-            _finish_scene_image(img.content,output)
-            _WIKIMEDIA_USED.add(title)
-            name=title.replace("File:","")
-            return {"provider":"Wikimedia Commons","attribution":name+" — "+artist+" — "+lic+"; "+thumb}
-        raise RuntimeError("No distinct Commons images found")
-    except Exception as e:
-        failures.append("Wikimedia Commons " + type(e).__name__ + ": " + str(e))
-    raise RuntimeError("Could not fetch scene illustration: " + "; ".join(failures))
+    # Sun glow, soft clouds, sea and layered shore.
+    sun_x, sun_y = (250 if scene_index % 2 == 0 else 810), 475
+    for radius, alpha in [(260, 20), (190, 26), (120, 34)]:
+        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse((sun_x-radius, sun_y-radius, sun_x+radius, sun_y+radius),
+                   fill=(255, 212, 148, alpha))
+        image = Image.alpha_composite(image.convert("RGBA"), glow)
+        draw = ImageDraw.Draw(image)
+    draw.ellipse((sun_x-70, sun_y-70, sun_x+70, sun_y+70), fill=(255, 224, 166, 235))
+    for cloud_x, cloud_y, scale in [(230, 315, 1), (770, 390, .8), (530, 235, .58)]:
+        cloud = (246, 221, 199, 105)
+        for dx, dy, rx, ry in [(-52, 8, 58, 20), (-8, -8, 62, 26), (46, 7, 56, 19)]:
+            draw.ellipse((cloud_x+(dx-rx)*scale, cloud_y+(dy-ry)*scale,
+                          cloud_x+(dx+rx)*scale, cloud_y+(dy+ry)*scale), fill=cloud)
+
+    waterline = 1110
+    draw.polygon([(0, 970), (150, 920), (300, 972), (480, 895), (650, 965),
+                  (820, 905), (1080, 950), (1080, 1220), (0, 1220)], fill=(35, 72, 91, 230))
+    draw.rectangle((0, waterline, W, H), fill=(28, 82, 103, 255))
+    for row in range(40):
+        y = waterline + 22 + row * 19
+        for col in range(8):
+            x = rng.randint(0, W)
+            length = rng.randint(22, 115)
+            draw.line((x, y, min(W, x+length), y+rng.randint(-2, 2)),
+                      fill=(102, 160, 166, rng.randint(70, 155)), width=rng.choice([2,3,4]))
+    draw.polygon([(0, 1335), (200, 1290), (360, 1365), (570, 1295),
+                  (770, 1360), (1080, 1280), (1080, 1920), (0, 1920)], fill=(24, 52, 54, 255))
+
+    # Illustrative church silhouette: a respectful visual motif, not a claim of exact reconstruction.
+    cx = 565 if scene_index != 2 else 350
+    base_y = 1330
+    wall = (220, 197, 160, 255) if scene_index != 0 else (158, 116, 75, 255)
+    shade = (116, 91, 74, 255)
+    draw.polygon([(cx-245,base_y),(cx-210,950),(cx+205,950),(cx+240,base_y)], fill=wall)
+    draw.polygon([(cx-250,965),(cx-232,910),(cx+225,910),(cx+248,965)], fill=shade)
+    draw.polygon([(cx-205,950),(cx,815),(cx+205,950)], fill=(177,143,107,255))
+    draw.line((cx-220,944,cx,820,cx+220,944), fill=(246,220,177,255), width=12)
+    # Bell tower and cross.
+    tower_top = 690 if scene_index in (1,3) else 735
+    draw.rectangle((cx-70,tower_top+100,cx+70,955), fill=(207,181,143,255))
+    draw.polygon([(cx-92,tower_top+110),(cx,tower_top),(cx+92,tower_top+110)], fill=(111,87,74,255))
+    draw.arc((cx-43,tower_top+135,cx+43,tower_top+246), 180, 360, fill=(40,61,73,255), width=16)
+    draw.line((cx,tower_top-92,cx,tower_top-8), fill=(248,226,181,255), width=13)
+    draw.line((cx-27,tower_top-67,cx+27,tower_top-67), fill=(248,226,181,255), width=13)
+    # Facade door, warm windows and arch details.
+    draw.rectangle((cx-52,1135,cx+52,1330), fill=(63,54,51,255))
+    draw.arc((cx-52,1090,cx+52,1195), 180, 360, fill=(237,213,175,255), width=8)
+    for wx in [cx-153,cx+153]:
+        draw.rounded_rectangle((wx-31,1030,wx+31,1140), radius=28, fill=(255,205,125,255), outline=(112,83,65,255), width=8)
+        draw.line((wx,1035,wx,1135), fill=(118,89,67,255), width=6)
+        draw.line((wx-26,1084,wx+26,1084), fill=(118,89,67,255), width=6)
+    # Shoreline palms frame the church.
+    for px, py, lean in [(95,1300,45),(940,1285,-55),(180,1210,28),(875,1195,-35)]:
+        end=(px+lean,py-330)
+        draw.line((px,py,end[0],end[1]), fill=(76,58,43,255), width=20)
+        for j in range(7):
+            ang=(-155 + j*30) * math.pi/180
+            ex=end[0]+math.cos(ang)*150
+            ey=end[1]+math.sin(ang)*90
+            draw.line((end[0],end[1],ex,ey), fill=(55,95,66,255), width=14)
+            for leaf in range(1,6):
+                lx=end[0]+(ex-end[0])*leaf/6
+                ly=end[1]+(ey-end[1])*leaf/6
+                draw.line((lx,ly,lx-18,ly+16), fill=(69,112,73,255), width=5)
+
+    if scene_index == 2:
+        # A small distant sailing vessel suggests the recorded later journey, without depicting a named person.
+        sx, sy = 825, 1010
+        draw.polygon([(sx-100,sy),(sx+110,sy),(sx+72,sy+42),(sx-68,sy+42)], fill=(57,45,42,255))
+        draw.line((sx,sy-210,sx,sy+5), fill=(55,48,43,255), width=11)
+        draw.polygon([(sx-7,sy-192),(sx-115,sy-35),(sx-7,sy-35)], fill=(233,220,189,255))
+        draw.polygon([(sx+10,sy-165),(sx+102,sy-30),(sx+10,sy-30)], fill=(201,184,153,255))
+        # understated memorial marker on the shore
+        draw.rectangle((115,1410,143,1525), fill=(202,188,161,255))
+        draw.rectangle((84,1444,174,1472), fill=(202,188,161,255))
+
+    # Fine grain and soft vignette for an illustrated, cinematic finish.
+    overlay = Image.new("RGBA", (W,H), (0,0,0,0))
+    od = ImageDraw.Draw(overlay)
+    for side in range(65):
+        alpha = int(36 * (1 - side/65))
+        od.rectangle((side,side,W-side,H-side), outline=(8,18,29,alpha), width=2)
+    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+    image.save(output, "PNG", optimize=True)
+    return {"provider":"Original CMH illustration", "attribution":"Original procedural artwork"}
+
 def caption_font(size):
     candidates = [
         Path(os.getenv("MALAYALAM_FONT", "")),
@@ -324,7 +367,7 @@ def render_preview(church_id=None):
     for index, scene in enumerate(story["scenes"], start=1):
         image_path = OUT / f"scene_{index:02d}.png"
         image_prompt = STYLE + scene["image_prompt"]
-        image_credits.append(fetch_scene(image_prompt, image_path))
+        image_credits.append(fetch_scene(image_prompt, image_path, index))
         audio_path = OUT / f"narration_{index:02d}.wav"
         seconds = voice.speak(scene["narration"], audio_path)
         images.append(image_path)
