@@ -78,9 +78,8 @@ Editorial caution: {church['caution']}
 Source links for the description and review packet:
 {sources}
 
-Write natural spoken Malayalam in Malayalam script, 120-150 words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
-Return JSON only with keys: title_ml (maximum 60 Malayalam characters), narration, scenes (exactly 4 objects, each with narration), hashtags (3-5 short tags). End narration with this exact sentence: "ഇത്തരം പൈതൃക കഥകൾക്കായി Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
-Each scene's narration must be a consecutive, exact part of narration, preserving the order. The four scene narrations joined with no inserted words must equal narration.
+Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
+Return JSON only with keys: title_ml (maximum 60 Malayalam characters), scenes (exactly 4 objects, each with narration_ml in Malayalam script), hashtags (3-5 short tags). Do not return a separate full narration field and do not include the subscribe sentence; Python will append the required outro.
 Do not invent or describe replacement church pictures. The video will show the actual church photograph supplied for this church ID throughout.
 """
 
@@ -135,29 +134,66 @@ def request_story_json(prompt):
 
 def generate(church):
     prompt = make_prompt(church)
-    for attempt in range(3):
+    for attempt in range(1, 4):
         item = request_story_json(prompt)
+        failures = []
         if not isinstance(item, dict):
+            print(f"Story validation attempt {attempt}/3: invalid response type {type(item).__name__}; retrying.", flush=True)
             prompt += "\nReturn a single JSON object, not a list or plain text."
             continue
-        scenes = item.get("scenes", [])
-        narration = str(item.get("narration", "")).strip() if isinstance(item, dict) else ""
-        if not (
-            item.get("title_ml")
-            and re.search(r"[\u0d00-\u0d7f]", narration)
-            and 105 <= len(narration.split()) <= 160
-            and len(scenes) == 4
-            and all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) for s in scenes)
-            and key(narration).endswith(key(SUBSCRIBE_CTA))
-        ):
-            prompt += "\nThe prior JSON was invalid. Return a complete valid response meeting every requirement."
-            continue
-        joined = "".join(str(s["narration"]) for s in scenes)
-        if key(joined) != key(narration):
-            prompt += "\nThe four scene narrations must exactly reproduce the full narration in order. Fix that."
-            continue
-        item["narration"] = narration
-        return item
+
+        scenes = item.get("scenes")
+        if not isinstance(scenes, list):
+            scenes = []
+            failures.append("scenes is not a JSON array")
+        scene_count = len(scenes)
+        if scene_count != 4:
+            failures.append(f"expected exactly 4 scenes, received {scene_count}")
+
+        normalized_scenes = []
+        for index, scene in enumerate(scenes, start=1):
+            if not isinstance(scene, dict):
+                failures.append(f"scene {index} is not a JSON object")
+                continue
+            text = " ".join(str(scene.get("narration_ml", "")).split())
+            if not text:
+                failures.append(f"scene {index} narration_ml is empty")
+            elif not re.search(r"[\u0d00-\u0d7f]", text):
+                failures.append(f"scene {index} narration_ml contains no Malayalam characters")
+            normalized_scenes.append({"narration_ml": text})
+
+        if not item.get("title_ml") or not re.search(r"[\u0d00-\u0d7f]", str(item.get("title_ml", ""))):
+            failures.append("title_ml is missing or has no Malayalam characters")
+        if len(normalized_scenes) == 4 and all(s["narration_ml"] for s in normalized_scenes):
+            last = normalized_scenes[-1]["narration_ml"]
+            if not key(last).endswith(key(SUBSCRIBE_CTA)):
+                normalized_scenes[-1]["narration_ml"] = (last + " " + SUBSCRIBE_CTA).strip()
+            narration_ml = " ".join(s["narration_ml"] for s in normalized_scenes)
+        else:
+            narration_ml = " ".join(s["narration_ml"] for s in normalized_scenes)
+
+        word_count = len(narration_ml.split())
+        if not 65 <= word_count <= 220:
+            failures.append(f"narration word count {word_count} is outside 65-220")
+        if not key(narration_ml).endswith(key(SUBSCRIBE_CTA)):
+            failures.append("required subscribe outro is missing at the end of narration")
+
+        print(
+            f"Story validation attempt {attempt}/3: words={word_count}, "
+            f"scenes={scene_count}, failures={'; '.join(failures) if failures else 'none'}",
+            flush=True,
+        )
+        if not failures:
+            item["scenes"] = normalized_scenes
+            item["narration_ml"] = narration_ml
+            return item
+
+        prompt += (
+            "\nThe previous response failed validation: " + "; ".join(failures)
+            + ". Return four complete Malayalam narration_ml scene objects and a Malayalam title_ml. "
+              "Do not return a separate narration field or subscribe outro; Python adds the outro."
+        )
+
     raise RuntimeError("Story validation failed after three generation attempts; no video was rendered.")
 
 
@@ -368,7 +404,7 @@ def render_preview(church_id=None):
     for index, scene in enumerate(story["scenes"], start=1):
         image_path = photo_path
         audio_path = OUT / f"narration_{index:02d}.wav"
-        seconds = voice.speak(scene["narration"], audio_path)
+        seconds = voice.speak(scene["narration_ml"], audio_path)
         images.append(image_path)
         audios.append((audio_path, seconds))
         print(f"Scene {index}/4: real church photo and cloned narration ready ({seconds:.1f}s)", flush=True)
@@ -376,7 +412,7 @@ def render_preview(church_id=None):
     clips = []
     for index, (scene, audio, image) in enumerate(zip(story["scenes"], audios, images)):
         clip = OUT / f"clip_{index:02d}.mp4"
-        make_clip(index, image, scene["narration"], audio[1], clip,
+        make_clip(index, image, scene["narration_ml"], audio[1], clip,
                   title=story["title_ml"] if index == 0 else None,
                   location=f"{church['location']} · {church['district']}" if index == 0 else None,
                   subscribe=index == len(story["scenes"]) - 1)
@@ -432,7 +468,7 @@ def render_preview(church_id=None):
         "district": church["district"],
         "location": church["location"],
         "title_ml": story["title_ml"],
-        "narration_ml": story["narration"],
+        "narration_ml": story["narration_ml"],
         "subscribe_outro_ml": SUBSCRIBE_CTA,
         "sources": church["sources"],
         "church_image": image_credit,
