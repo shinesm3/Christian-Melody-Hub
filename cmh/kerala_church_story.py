@@ -353,8 +353,6 @@ def render_preview(church_id=None):
     load_local_env()
     if not os.getenv("GEMINI_API_KEY", "").strip() and not os.getenv("GROQ_API_KEY", "").strip():
         raise RuntimeError("Set GEMINI_API_KEY or GROQ_API_KEY in .env.local before generating a story.")
-    if not os.getenv("POLLINATIONS_API_KEY", "").strip():
-        raise RuntimeError("Set POLLINATIONS_API_KEY in .env.local before generating scene illustrations.")
     series, church = choose_record(church_id)
     OUT.mkdir(parents=True, exist_ok=True)
     print(f"Preparing local preview: {church['name']} | {church['district']}", flush=True)
