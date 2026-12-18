@@ -1,6 +1,7 @@
 {
   "series": "Kerala Church Stories",
   "language": "Malayalam",
+  "record_policy": "One episode per church ID. Upload tracker must mark an ID used only after YouTube confirms a successful upload. If all records are used, stop and require new researched records.",
   "churches": [
     {
       "id": "st-francis-fort-kochi",
@@ -8,25 +9,599 @@
       "district": "Ernakulam",
       "location": "Fort Kochi, Kerala",
       "tradition": "Church of South India",
-      "episode_angle": "A church that witnessed several eras of Kochi's history",
+      "episode_angle": "A church building that passed through Portuguese, Dutch, British, and CSI stewardship",
       "verified_facts": [
-        "Kerala Tourism dates the church's history to 1503 and says it was first built of wood and mud.",
-        "Kerala Tourism records that the church was reconstructed and reopened in 1516, dedicated to Santo Antonio.",
-        "Vasco da Gama was buried at the church after his death in Kochi in 1524; his remains were later taken to Portugal.",
-        "Kerala Tourism records that the Dutch took control of the church in 1663 and that it later came under British control; the Church of South India took over its management in 1949."
+        "Kerala Tourism dates the church's origins to 1503 and says the first structure was made of wood and mud.",
+        "Kerala Tourism says Vasco da Gama was buried at the church after his death in Kochi in 1524, and his remains were later taken to Portugal.",
+        "Kerala Tourism records that the Church of South India took over management in 1949."
       ],
-      "caution": "Describe dates and changes as recorded by Kerala Tourism. Do not imply that the church's current appearance is unchanged from 1503, invent scenes or dialogue, or portray contested claims as certain.",
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
       "sources": [
         {
           "title": "St. Francis Church, Kochi — Kerala Tourism",
           "url": "https://www.keralatourism.org/kochi/st-francis-church.php"
-        },
+        }
+      ]
+    },
+    {
+      "id": "santa-cruz-basilica-fort-kochi",
+      "name": "Santa Cruz Basilica",
+      "district": "Ernakulam",
+      "location": "Fort Kochi, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "The surviving basilica’s timeline from its 1505 foundation to its 1905 consecration",
+      "verified_facts": [
+        "Kerala Tourism says permission to build the church was granted in 1505 and the foundation was laid on May 3.",
+        "Kerala Tourism says the present church was consecrated in 1905 after earlier destruction and reconstruction.",
+        "Pope John Paul II raised the cathedral to basilica status in 1984, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
         {
-          "title": "St. Francis Church, Fort Kochi — Kerala Tourism",
-          "url": "https://www.keralatourism.org/destination/st-francis-church-kochi/167/"
+          "title": "Santa Cruz Basilica — Kerala Tourism",
+          "url": "https://www.keralatourism.org/kochi/santa-cruz-basilica-fort-kochi.php"
+        }
+      ]
+    },
+    {
+      "id": "vallarpadam-our-lady-of-ransom",
+      "name": "Basilica of Our Lady of Ransom",
+      "district": "Ernakulam",
+      "location": "Vallarpadam, Kochi, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "A coastal shrine, its painting, and a rebuilding connected with Paliyath Raman Valyachan",
+      "verified_facts": [
+        "Kerala Tourism says Portuguese missionaries established the Church of the Holy Spirit at Vallarpadam in 1524 and placed a painting of Our Lady of Ransom there.",
+        "Kerala Tourism records that the church was rebuilt and renamed the Church of Our Lady of Ransom in 1676.",
+        "It became a national pilgrim centre in 1951 and a basilica in 2003, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Vallarpadom Church, Kochi — Kerala Tourism",
+          "url": "https://www.keralatourism.org/kochi/vallarpadom-church-kochi.php"
+        }
+      ]
+    },
+    {
+      "id": "st-george-forane-edappally",
+      "name": "St. George Forane Church",
+      "district": "Ernakulam",
+      "location": "Edappally, Kochi, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The old chapel and the larger church built as the congregation grew",
+      "verified_facts": [
+        "Kerala Tourism dates the early church at Edappally to 594 CE, while describing that date as the church's construction period.",
+        "Kerala Tourism says a larger church was built in 1080 to serve the growing congregation.",
+        "The annual Edappally Perunnal is held from April 23 to May 5 according to Kerala Tourism's festival page."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Edappally St. George Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/kochi/edappally-st-george-church.php"
+        }
+      ]
+    },
+    {
+      "id": "st-thomas-malayattoor",
+      "name": "St. Thomas Church, Malayattoor",
+      "district": "Ernakulam",
+      "location": "Malayattoor, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "A hill pilgrimage centred on the Golden Cross and a long-standing apostolic tradition",
+      "verified_facts": [
+        "Kerala Tourism describes the church's association with St. Thomas as a belief and tradition, not a proven contemporary record.",
+        "The site is on Malayattoor Hill and is associated with a Golden Cross and footprints in the local pilgrimage tradition.",
+        "Kerala Tourism says the shrine has been designated one of the Vatican's international shrines."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Malayattoor Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/malayattoor-church-ernakulam/354/"
+        }
+      ]
+    },
+    {
+      "id": "st-andrews-arthunkal",
+      "name": "St. Andrew's Basilica, Arthunkal",
+      "district": "Alappuzha",
+      "location": "Arthunkal, Cherthala, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "A coastal church whose recorded stone reconstruction dates to 1597",
+      "verified_facts": [
+        "Kerala Tourism says the church was originally built by Portuguese missionaries in the 16th century.",
+        "Kerala Tourism records a stone reconstruction in 1597.",
+        "The annual feast of St. Sebastian includes a procession to the seashore and back, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Arthunkal Perunnal — Kerala Tourism",
+          "url": "https://www.keralatourism.org/campaigns/kerala365/arthunkal-perunnal-alappuzha"
+        }
+      ]
+    },
+    {
+      "id": "st-george-edathua",
+      "name": "St. George Forane Church, Edathua",
+      "district": "Alappuzha",
+      "location": "Edathua, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "A church beside the Pamba River and the annual Edathua Perunnal procession",
+      "verified_facts": [
+        "Kerala Tourism dates the present St. George Forane Church at Edathua to 1810.",
+        "The church stands on the banks of the Pamba River, about 15 kilometres southeast of Alappuzha town, according to Kerala Tourism.",
+        "Kerala Tourism lists the annual Edathua Perunnal from April 27 to May 7."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Edathua Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/edathua-church-alappuzha/67/"
+        }
+      ]
+    },
+    {
+      "id": "st-thomas-kodungalloor",
+      "name": "St. Thomas Church, Kodungalloor",
+      "district": "Thrissur",
+      "location": "Azhikode near Kodungalloor, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The Kodungalloor shrine and the St. Thomas tradition around the ancient port of Muziris",
+      "verified_facts": [
+        "Kerala Tourism presents the church's foundation in 52 CE by St. Thomas as a religious tradition.",
+        "The site is near the Periyar River in the village of Azhikode, which Kerala Tourism identifies with the Kodungalloor area.",
+        "Kerala Tourism also calls the church the Marthoma Pontifical Shrine."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Thomas Church at Kodungalloor — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/st-thomas-church-kodungalloor/80/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-niranam",
+      "name": "St. Mary's Orthodox Church, Niranam",
+      "district": "Pathanamthitta",
+      "location": "Niranam near Thiruvalla, Kerala",
+      "tradition": "Malankara Orthodox Syrian",
+      "episode_angle": "Niranam Valiyapally's multiple feasts and its place in the Ezhara Pallikal tradition",
+      "verified_facts": [
+        "Kerala Tourism describes the church's link to St. Thomas as a belief and tradition.",
+        "Kerala Tourism says Niranam Valiyapally celebrates its annual feast on December 21 and the Feast of the Assumption on August 15.",
+        "The tourism page records that the church is also known as St. Mary's Orthodox Syrian Church."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Niranam Valiyapally Perunnal — Kerala Tourism",
+          "url": "https://www.keralatourism.org/event/niranam-valiyapally-perunnal/115/"
+        }
+      ]
+    },
+    {
+      "id": "st-francis-xavier-sampaloor",
+      "name": "St. Francis Xavier Church, Sampaloor",
+      "district": "Thrissur",
+      "location": "Sampaloor, near Chalakudy, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "Sampaloor's Jesuit legacy and the early Malayalam printing press",
+      "verified_facts": [
+        "Kerala Tourism describes Sampaloor as an important Jesuit centre during the Portuguese era.",
+        "Kerala Tourism says St. Paul's Press was established by Jesuit priests in 1663 and that early Malayalam printing took place there.",
+        "The church dedicated to St. Francis Xavier is among the historic monuments listed at Sampaloor."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Sampaloor Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/sampaloor-church-thrissur/62/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-champakulam",
+      "name": "St. Mary's Church, Champakulam Kalloorkad",
+      "district": "Alappuzha",
+      "location": "Champakulam, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The backwater church and the annual Marian feast, with its foundation story clearly labelled as tradition",
+      "verified_facts": [
+        "Kerala Tourism describes Champakulam Kalloorkad as one of the state's oldest churches and says it is dedicated to St. Mary.",
+        "Kerala Tourism says the church is believed to have been established by St. Thomas; this is an attributed religious tradition.",
+        "The annual feast is celebrated on the third Sunday of October, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Champakulam Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/mobile/travel/alppuzha/more_Champakulam.htm"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-kanjoor",
+      "name": "St. Mary's Forane Church, Kanjoor",
+      "district": "Ernakulam",
+      "location": "Kanjoor, Aluva, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "A 1001 church beside the Periyar, known for murals and historic collections",
+      "verified_facts": [
+        "Kerala Tourism dates the church to 1001 CE.",
+        "The church combines Indian, Persian, and Portuguese design influences, according to Kerala Tourism.",
+        "Kerala Tourism describes mural paintings and a collection of manuscripts, books, and paintings at the church."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Mary's Forane Church, Kanjoor — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/kanjoor-church/591/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-kallada",
+      "name": "St. Mary's Orthodox Church, Kallada",
+      "district": "Kollam",
+      "location": "West Kallada, Kerala",
+      "tradition": "Malankara Orthodox Syrian",
+      "episode_angle": "Kallada Valiyapalli and its connection to Mar Andrews",
+      "verified_facts": [
+        "Kerala Tourism describes the church as having a history believed to be over 700 years old.",
+        "The church is also known as Kallada Valiyapalli and is associated with Mar Andrews, called Kallada Valiappooppan in the local tradition.",
+        "The site is identified by Kerala Tourism as a St. Mary's Orthodox Syrian Church and Mar Anthrayos Pilgrim Centre."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Kallada St. Mary's Orthodox Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/orthodox-church-kollam/312/"
+        }
+      ]
+    },
+    {
+      "id": "mor-ignatius-manjinikkara",
+      "name": "Mor Ignatius Manjinikkara Dayara",
+      "district": "Pathanamthitta",
+      "location": "Omalloor, Kerala",
+      "tradition": "Syriac Orthodox",
+      "episode_angle": "The final days and memorial feast of Patriarch Mor Ignatius Elias III",
+      "verified_facts": [
+        "Kerala Tourism says Mor Ignatius Elias III visited Manjinikkara in 1931 and died there in February 1932.",
+        "His tomb at Manjinikkara Dayara is the focus of the annual Orma Perunnal, held in February, according to Kerala Tourism.",
+        "The Dayara is situated on a hill in Omalloor, Pathanamthitta district."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Manjinikkara Dayara Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/manjinikkara-dayara-church/55/"
+        }
+      ]
+    },
+    {
+      "id": "st-peter-paul-parumala",
+      "name": "St. Peter and St. Paul's Orthodox Church, Parumala",
+      "district": "Pathanamthitta",
+      "location": "Parumala, Kerala",
+      "tradition": "Malankara Orthodox Syrian",
+      "episode_angle": "The church's connection to Parumala Thirumeni and its November memorial feast",
+      "verified_facts": [
+        "Kerala Tourism says Parumala Church was built in the late 19th century and is dedicated to St. Peter and St. Paul.",
+        "The church is the tomb site of St. Gregorios of Parumala, also known as Parumala Thirumeni, according to Kerala Tourism.",
+        "Kerala Tourism places the annual Parumala Perunnal in early November."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Parumala Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/parumala-church-thiruvalla/45/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-csi-kozhikode",
+      "name": "St. Mary's CSI Church",
+      "district": "Kozhikode",
+      "location": "Nadakkavu, Kozhikode, Kerala",
+      "tradition": "Church of South India",
+      "episode_angle": "The English Church of Kozhikode and its Madonna del Granduca altarpiece replica",
+      "verified_facts": [
+        "Kerala Tourism says the church was built by the British in 1860 for British military personnel and Christians connected with the collectorate.",
+        "The church is popularly known as the English Church, according to Kerala Tourism.",
+        "Kerala Tourism describes its altarpiece as a replica of Raphael's Madonna del Granduca and notes a cemetery tomb dated 1717."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Mary's Church, Kozhikode — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/st-marys-church-kozhikode/280/"
+        }
+      ]
+    },
+    {
+      "id": "mother-of-god-kozhikode",
+      "name": "Mother of God Church",
+      "district": "Kozhikode",
+      "location": "Beach Road, Kozhikode, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "A Roman-style church dating to 1513 and the old portrait of St. Mary",
+      "verified_facts": [
+        "Kerala Tourism dates Mother of God Church to 1513 and describes its Roman architectural style.",
+        "The church is locally known as Valiyapalli and serves as the headquarters of the Roman Catholic congregation in Malabar, according to Kerala Tourism.",
+        "Kerala Tourism describes an 18th-century Gothic cathedral with a 200-year-old portrait of St. Mary."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Mother of God Church, Kozhikode — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/mother-god-church-kozhikode/523/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-athirampuzha",
+      "name": "St. Mary's Forane Church, Athirampuzha",
+      "district": "Kottayam",
+      "location": "Athirampuzha, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The distinctive St. Sebastian image and the arrow offerings of Athirampuzha Perunnal",
+      "verified_facts": [
+        "Kerala Tourism dates the church's origins to the 9th century and also records 835 CE in its festival material.",
+        "Kerala Tourism says Leonard D'Cruz brought a statue of St. Sebastian to the church in 1687.",
+        "The church's annual feast is known for gold and silver arrow offerings, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Athirampuzha Perunnal — Kerala Tourism",
+          "url": "https://www.keralatourism.org/campaigns/kerala365/athirampuzha-perunnal-kottayam"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-bharananganam",
+      "name": "St. Mary's Church, Bharananganam",
+      "district": "Kottayam",
+      "location": "Bharananganam, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "Bharananganam's church, St. Alphonsa's tomb, and the July feast",
+      "verified_facts": [
+        "Kerala Tourism dates St. Mary's Church at Bharananganam to 1004 CE.",
+        "The church is known as the final resting place of St. Alphonsa, according to Kerala Tourism.",
+        "Kerala Tourism lists the annual Feast of St. Alphonsa in July."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Mary's Church, Bharananganam — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/bharananganam-church-kottayam/476/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-manarcad",
+      "name": "St. Mary's Jacobite Syrian Cathedral, Manarcad",
+      "district": "Kottayam",
+      "location": "Manarcad, Kerala",
+      "tradition": "Malankara Jacobite Syrian",
+      "episode_angle": "The eight-day Ettunombu observance and the September 8 feast",
+      "verified_facts": [
+        "Kerala Tourism describes Manarcad St. Mary's as a major church of the Malankara Jacobite Syrian Christian community.",
+        "The church's Ettunombu is an eight-day fasting observance leading to the Feast of the Nativity of the Virgin Mary on September 8, according to Kerala Tourism.",
+        "Kerala Tourism says the church is about 8 kilometres from Kottayam town."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Mary's Church, Manarcad — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/manarcad-church-kottayam/409/"
+        }
+      ]
+    },
+    {
+      "id": "immaculate-heart-vimalagiri",
+      "name": "Immaculate Heart of Mary Cathedral, Vimalagiri",
+      "district": "Kottayam",
+      "location": "Vimalagiri, Kottayam, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "Kottayam's Gothic cathedral and its 172-foot spire",
+      "verified_facts": [
+        "Kerala Tourism says Vimalagiri Church is also known as the Immaculate Heart of Mary Cathedral.",
+        "The church's Gothic-style spire is 172 feet tall, according to Kerala Tourism.",
+        "It serves as the Cathedral of the Diocese of Vijayapuram."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Vimalagiri Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/vimalagiri-church-kottayam/482/"
+        }
+      ]
+    },
+    {
+      "id": "st-marys-cheriapalli",
+      "name": "St. Mary's Orthodox Syrian Church, Cheriapalli",
+      "district": "Kottayam",
+      "location": "Kottayam, Kerala",
+      "tradition": "Malankara Orthodox Syrian",
+      "episode_angle": "A 1579 church whose murals blend oriental and western themes",
+      "verified_facts": [
+        "Kerala Tourism says the church was built in 1579 by the Thekkumkoor Maharajah.",
+        "Kerala Tourism describes its architectural style as a blend of Kerala and Portuguese influences.",
+        "The church walls have murals on biblical and non-biblical themes, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "St. Mary's Orthodox Church, Cheriapalli — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/st-marys-orthodox-church-kottayam/463/"
+        }
+      ]
+    },
+    {
+      "id": "ss-gervasis-prothasis-kothanalloor",
+      "name": "Ss. Gervasis and Prothasis Forane Church",
+      "district": "Kottayam",
+      "location": "Kothanalloor, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The twin patron saints and the church's annual twins' gathering",
+      "verified_facts": [
+        "Kerala Tourism describes the church as dedicated to the twin saints Gervasis and Prothasis.",
+        "Its construction is believed to date to 826 CE and is attributed by Kerala Tourism to Persian missionaries.",
+        "The church attained Forane status on July 3, 2005, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Ss. Gervasis and Prothasis Forane Church Feast — Kerala Tourism",
+          "url": "https://www.keralatourism.org/monsoon-festivals/festival.php?id=44"
+        }
+      ]
+    },
+    {
+      "id": "madre-de-deus-vettukad",
+      "name": "Madre-de-Deus Church",
+      "district": "Thiruvananthapuram",
+      "location": "Vettukad, Kerala",
+      "tradition": "Roman Catholic",
+      "episode_angle": "The Vettukad Feast of Christ the King and the church's St. Francis Xavier tradition",
+      "verified_facts": [
+        "Kerala Tourism identifies Vettukad Church as Madre-de-Deus, meaning Mother of God, and describes it as about 500 years old.",
+        "The church's Feast of Christ the King is known locally as the Feast of the King, according to Kerala Tourism.",
+        "Kerala Tourism says the church is traditionally believed to have been visited by St. Francis Xavier between 1543 and 1547."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Vettukad Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/photo-gallery/vettukad-church/2867/"
+        }
+      ]
+    },
+    {
+      "id": "koratty-muthy-st-marys",
+      "name": "St. Mary's Forane Church, Koratty (Koratty Muthy)",
+      "district": "Thrissur",
+      "location": "Koratty, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The October feast of Koratty Muthy and the church's 1381 foundation date",
+      "verified_facts": [
+        "Kerala Tourism's church photo page dates the church's establishment to 1381.",
+        "The church is dedicated to Our Lady of Koratty and its annual feast is held in October, according to Kerala Tourism.",
+        "Kerala Tourism describes the church as featuring Gothic architecture."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Koratty Muthy Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/photo-gallery/koratty-muthy-church-thrissur/2888/"
+        }
+      ]
+    },
+    {
+      "id": "our-lady-of-dolours-thrissur",
+      "name": "Our Lady of Dolours Basilica (Puthen Pally)",
+      "district": "Thrissur",
+      "location": "Thrissur, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The Bible Tower murals and Gothic basilica built between 1929 and 1940",
+      "verified_facts": [
+        "Kerala Tourism says construction of the Gothic church began in 1929 and was completed after 11 years.",
+        "The Bible Tower murals depict phases from the life of Christ, according to Kerala Tourism.",
+        "Kerala Tourism describes the church's tower as 261 feet tall."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Our Lady of Dolours Basilica, Thrissur — Kerala Tourism",
+          "url": "https://www.keralatourism.org/christianity/dolours-basilica-thrissur/75"
+        }
+      ]
+    },
+    {
+      "id": "st-thomas-palayoor",
+      "name": "St. Thomas Syro-Malabar Church, Palayoor",
+      "district": "Thrissur",
+      "location": "Palayoor, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "Palayoor's place in the seven churches tradition and the annual foot pilgrimage",
+      "verified_facts": [
+        "Kerala Tourism presents the church's foundation by St. Thomas in 52 CE as a religious tradition.",
+        "Kerala Tourism describes the annual Mahatheerthadanam as a 30-kilometre Lenten pilgrimage on foot from Thrissur to Palayoor.",
+        "A Kerala Tourism page says the existing church structure covers the location of the earlier church."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Palayur St. Thomas Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/monsoon-festivals/festival.php?id=46"
+        }
+      ]
+    },
+    {
+      "id": "holy-cross-mapranam",
+      "name": "Holy Cross Shrine Church, Mapranam",
+      "district": "Thrissur",
+      "location": "Mapranam, Irinjalakuda, Kerala",
+      "tradition": "Syro-Malabar Catholic",
+      "episode_angle": "The Mapranam candle-lighting feast and the record-sized candle",
+      "verified_facts": [
+        "Kerala Tourism dates the church's founding to 928 CE.",
+        "The annual Thirithelikkal ceremony centres on lighting candles, according to Kerala Tourism.",
+        "Kerala Tourism reports a candle 22 feet high and weighing 1,079 kg, included in the Limca Book of Records."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Holy Cross Shrine Church Mapranam — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/holy-cross-church-mapranam/534/"
+        }
+      ]
+    },
+    {
+      "id": "mateer-memorial-csi",
+      "name": "CSI Mateer Memorial Church",
+      "district": "Thiruvananthapuram",
+      "location": "Palayam, Thiruvananthapuram, Kerala",
+      "tradition": "Church of South India",
+      "episode_angle": "The 1838 Protestant congregation and the 1906 Gothic church building",
+      "verified_facts": [
+        "Kerala Tourism says the congregation was founded in 1838 by the London Missionary Society.",
+        "The present church building was completed in 1906 and dedicated by Rev. R.W. Thompson, according to Kerala Tourism.",
+        "The church's Hallenkirche layout, Gothic arches, granite construction, and square bell tower are described by Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "CSI Mateer Memorial Church — Kerala Tourism",
+          "url": "https://www.keralatourism.org/destination/lms-church/603/"
+        }
+      ]
+    },
+    {
+      "id": "st-george-orthodox-puthuppally",
+      "name": "St. George Orthodox Church, Puthuppally",
+      "district": "Kottayam",
+      "location": "Puthuppally, Kerala",
+      "tradition": "Malankara Orthodox Syrian",
+      "episode_angle": "A chapel from 1557 and the rituals of Puthuppally Perunnal",
+      "verified_facts": [
+        "Kerala Tourism says the church began as a chapel in 1557 dedicated to St. Mary.",
+        "The annual festival includes a ceremonial feast and adya choroonu, a first-rice-feeding ritual for children, according to Kerala Tourism.",
+        "The procession called raza carries a golden cross from the church to the nearby Puthuppally junction, according to Kerala Tourism."
+      ],
+      "caution": "Treat oral tradition, devotional belief, and tourism descriptions as attributed accounts. Do not present belief as independently verified fact or invent dialogue, dates, people, or events.",
+      "sources": [
+        {
+          "title": "Puthuppally Perunnal — Kerala Tourism",
+          "url": "https://www.keralatourism.org/event/puthuppally-perunnal/89/"
         }
       ]
     }
   ]
 }
-
