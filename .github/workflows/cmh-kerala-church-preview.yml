@@ -4,11 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       church_id:
-        description: Curated church record to preview
+        description: Curated church ID to preview (see cmh/kerala_churches.json)
         required: true
-        type: choice
-        options:
-          - st-francis-fort-kochi
+        type: string
         default: st-francis-fort-kochi
 
 permissions:
@@ -60,13 +58,12 @@ jobs:
       - name: Render preview only
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
           NFE_STEPS: "32"
-          VOICE_SPEED: "0.82"
+          VOICE_SPEED: "1.0"
           PYTHONUNBUFFERED: "1"
           MALAYALAM_FONT: /usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf
         run: python -u cmh/kerala_church_story.py --preview --church-id "${{ inputs.church_id }}"
