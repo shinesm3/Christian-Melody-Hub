@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 import quiz_short as quiz  # noqa: E402
 
 W, H = 1080, 1920
+SUBSCRIBE_CTA = "ഇത്തരം പൈതൃക കഥകൾക്കായി Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
@@ -77,10 +78,9 @@ Editorial caution: {church['caution']}
 Source links for the description and review packet:
 {sources}
 
-Write natural spoken Malayalam in Malayalam script, 85-115 words total. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
-Return JSON only with keys: title_ml (maximum 60 Malayalam characters), narration, scenes (exactly 4 objects, each with narration and image_prompt), hashtags (3-5 short tags).
-Each scene's narration must be a consecutive, exact part of narration, preserving the order. The four scene narrations joined with no inserted words must equal narration.
-The four image prompts must describe different, visually specific scenes grounded in the facts. Use a coherent premium illustrated historical-animation style; Kerala coastal setting, period-appropriate architecture and clothing, expressive but respectful composition, no text, no logos, no watermark. Do not depict a real person speaking words that are not in the record. For Vasco da Gama, show only a historically illustrative, non-photorealistic depiction and no invented personal interaction.
+Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
+Return JSON only with keys: title_ml (maximum 60 Malayalam characters), scenes (exactly 4 objects, each with narration_ml in Malayalam script), hashtags (3-5 short tags). Do not return a separate full narration field and do not include the subscribe sentence; Python will append the required outro.
+Do not invent or describe replacement church pictures. The video will show the actual church photograph supplied for this church ID throughout.
 """
 
 
@@ -134,28 +134,66 @@ def request_story_json(prompt):
 
 def generate(church):
     prompt = make_prompt(church)
-    for attempt in range(3):
+    for attempt in range(1, 4):
         item = request_story_json(prompt)
+        failures = []
         if not isinstance(item, dict):
+            print(f"Story validation attempt {attempt}/3: invalid response type {type(item).__name__}; retrying.", flush=True)
             prompt += "\nReturn a single JSON object, not a list or plain text."
             continue
-        scenes = item.get("scenes", [])
-        narration = str(item.get("narration", "")).strip() if isinstance(item, dict) else ""
-        if not (
-            item.get("title_ml")
-            and re.search(r"[\u0d00-\u0d7f]", narration)
-            and 65 <= len(narration.split()) <= 140
-            and len(scenes) == 4
-            and all(re.search(r"[\u0d00-\u0d7f]", str(s.get("narration", ""))) and s.get("image_prompt") for s in scenes)
-        ):
-            prompt += "\nThe prior JSON was invalid. Return a complete valid response meeting every requirement."
-            continue
-        joined = "".join(str(s["narration"]) for s in scenes)
-        if key(joined) != key(narration):
-            prompt += "\nThe four scene narrations must exactly reproduce the full narration in order. Fix that."
-            continue
-        item["narration"] = narration
-        return item
+
+        scenes = item.get("scenes")
+        if not isinstance(scenes, list):
+            scenes = []
+            failures.append("scenes is not a JSON array")
+        scene_count = len(scenes)
+        if scene_count != 4:
+            failures.append(f"expected exactly 4 scenes, received {scene_count}")
+
+        normalized_scenes = []
+        for index, scene in enumerate(scenes, start=1):
+            if not isinstance(scene, dict):
+                failures.append(f"scene {index} is not a JSON object")
+                continue
+            text = " ".join(str(scene.get("narration_ml", "")).split())
+            if not text:
+                failures.append(f"scene {index} narration_ml is empty")
+            elif not re.search(r"[\u0d00-\u0d7f]", text):
+                failures.append(f"scene {index} narration_ml contains no Malayalam characters")
+            normalized_scenes.append({"narration_ml": text})
+
+        if not item.get("title_ml") or not re.search(r"[\u0d00-\u0d7f]", str(item.get("title_ml", ""))):
+            failures.append("title_ml is missing or has no Malayalam characters")
+        if len(normalized_scenes) == 4 and all(s["narration_ml"] for s in normalized_scenes):
+            last = normalized_scenes[-1]["narration_ml"]
+            if not key(last).endswith(key(SUBSCRIBE_CTA)):
+                normalized_scenes[-1]["narration_ml"] = (last + " " + SUBSCRIBE_CTA).strip()
+            narration_ml = " ".join(s["narration_ml"] for s in normalized_scenes)
+        else:
+            narration_ml = " ".join(s["narration_ml"] for s in normalized_scenes)
+
+        word_count = len(narration_ml.split())
+        if not 65 <= word_count <= 220:
+            failures.append(f"narration word count {word_count} is outside 65-220")
+        if not key(narration_ml).endswith(key(SUBSCRIBE_CTA)):
+            failures.append("required subscribe outro is missing at the end of narration")
+
+        print(
+            f"Story validation attempt {attempt}/3: words={word_count}, "
+            f"scenes={scene_count}, failures={'; '.join(failures) if failures else 'none'}",
+            flush=True,
+        )
+        if not failures:
+            item["scenes"] = normalized_scenes
+            item["narration_ml"] = narration_ml
+            return item
+
+        prompt += (
+            "\nThe previous response failed validation: " + "; ".join(failures)
+            + ". Return four complete Malayalam narration_ml scene objects and a Malayalam title_ml. "
+              "Do not return a separate narration field or subscribe outro; Python adds the outro."
+        )
+
     raise RuntimeError("Story validation failed after three generation attempts; no video was rendered.")
 
 
@@ -163,110 +201,59 @@ def run(command):
     subprocess.run([str(part) for part in command], check=True)
 
 
-def fetch_scene(prompt, output, scene_index=0):
-    """Paint an original Kerala-coast illustration; no external image API is required."""
-    import math
-    import random
-    rng = random.Random(4100 + scene_index)
-    image = Image.new("RGB", (W, H))
-    draw = ImageDraw.Draw(image)
+def fetch_church_photo(church, output):
+    """Use this church's exact verified photograph; never draw a generic substitute."""
+    photo = church.get("church_image") or {}
+    required = ("image_url", "source_page", "author", "license")
+    missing = [field for field in required if not str(photo.get(field, "")).strip()]
+    if missing:
+        raise RuntimeError(
+            f"No verified real church photo for {church['id']}. Add church_image fields: "
+            + ", ".join(missing)
+        )
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
 
-    # Warm cinematic sky gradient, calm sea and distant hills.
-    top = [(16, 34, 70), (30, 65, 105), (96, 119, 143), (244, 173, 112)]
-    for y in range(H):
-        t = y / H * (len(top) - 1)
-        i, f = int(t), t % 1
-        c1, c2 = top[min(i, len(top)-1)], top[min(i+1, len(top)-1)]
-        color = tuple(round(c1[k] * (1-f) + c2[k] * f) for k in range(3))
-        draw.line((0, y, W, y), fill=color)
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Christian-Melody-Hub/1.0 (+https://github.com/shinesm3/Christian-Melody-Hub)",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    })
+    retry = Retry(
+        total=5, connect=5, read=5, status=5,
+        backoff_factor=3, status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset(["GET"]),
+        respect_retry_after_header=True,
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    response = session.get(photo["image_url"], timeout=90)
+    response.raise_for_status()
+    from io import BytesIO
+    image = ImageOps.exif_transpose(Image.open(BytesIO(response.content))).convert("RGB")
+    if image.width < 800 or image.height < 1000:
+        raise RuntimeError(f"Church photograph is too small: {image.width}x{image.height}")
+    # Preserve the complete real church photograph in the vertical frame.
+    # A blurred, darkened copy fills the background; the original photo remains
+    # fully visible in front so the church facade is never cropped away.
+    background = ImageOps.fit(
+        image, (W, H), method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.5)
+    ).filter(ImageFilter.GaussianBlur(radius=34))
+    background = ImageEnhance.Brightness(background).enhance(0.48)
+    foreground = ImageOps.contain(
+        image, (W, H), method=Image.Resampling.LANCZOS
+    )
+    canvas = background.convert("RGB")
+    offset = ((W - foreground.width) // 2, (H - foreground.height) // 2)
+    canvas.paste(foreground, offset)
+    canvas.save(output, "JPEG", quality=95, optimize=True)
+    return {
+        "source_page": photo["source_page"],
+        "author": photo["author"],
+        "license": photo["license"],
+        "changes": "Cropped to 9:16 and animated with slow pan and zoom.",
+    }
 
-    # Sun glow, soft clouds, sea and layered shore.
-    sun_x, sun_y = (250 if scene_index % 2 == 0 else 810), 475
-    for radius, alpha in [(260, 20), (190, 26), (120, 34)]:
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.ellipse((sun_x-radius, sun_y-radius, sun_x+radius, sun_y+radius),
-                   fill=(255, 212, 148, alpha))
-        image = Image.alpha_composite(image.convert("RGBA"), glow)
-        draw = ImageDraw.Draw(image)
-    draw.ellipse((sun_x-70, sun_y-70, sun_x+70, sun_y+70), fill=(255, 224, 166, 235))
-    for cloud_x, cloud_y, scale in [(230, 315, 1), (770, 390, .8), (530, 235, .58)]:
-        cloud = (246, 221, 199, 105)
-        for dx, dy, rx, ry in [(-52, 8, 58, 20), (-8, -8, 62, 26), (46, 7, 56, 19)]:
-            draw.ellipse((cloud_x+(dx-rx)*scale, cloud_y+(dy-ry)*scale,
-                          cloud_x+(dx+rx)*scale, cloud_y+(dy+ry)*scale), fill=cloud)
-
-    waterline = 1110
-    draw.polygon([(0, 970), (150, 920), (300, 972), (480, 895), (650, 965),
-                  (820, 905), (1080, 950), (1080, 1220), (0, 1220)], fill=(35, 72, 91, 230))
-    draw.rectangle((0, waterline, W, H), fill=(28, 82, 103, 255))
-    for row in range(40):
-        y = waterline + 22 + row * 19
-        for col in range(8):
-            x = rng.randint(0, W)
-            length = rng.randint(22, 115)
-            draw.line((x, y, min(W, x+length), y+rng.randint(-2, 2)),
-                      fill=(102, 160, 166, rng.randint(70, 155)), width=rng.choice([2,3,4]))
-    draw.polygon([(0, 1335), (200, 1290), (360, 1365), (570, 1295),
-                  (770, 1360), (1080, 1280), (1080, 1920), (0, 1920)], fill=(24, 52, 54, 255))
-
-    # Illustrative church silhouette: a respectful visual motif, not a claim of exact reconstruction.
-    cx = 565 if scene_index != 2 else 350
-    base_y = 1330
-    wall = (220, 197, 160, 255) if scene_index != 0 else (158, 116, 75, 255)
-    shade = (116, 91, 74, 255)
-    draw.polygon([(cx-245,base_y),(cx-210,950),(cx+205,950),(cx+240,base_y)], fill=wall)
-    draw.polygon([(cx-250,965),(cx-232,910),(cx+225,910),(cx+248,965)], fill=shade)
-    draw.polygon([(cx-205,950),(cx,815),(cx+205,950)], fill=(177,143,107,255))
-    draw.line((cx-220,944,cx,820,cx+220,944), fill=(246,220,177,255), width=12)
-    # Bell tower and cross.
-    tower_top = 690 if scene_index in (1,3) else 735
-    draw.rectangle((cx-70,tower_top+100,cx+70,955), fill=(207,181,143,255))
-    draw.polygon([(cx-92,tower_top+110),(cx,tower_top),(cx+92,tower_top+110)], fill=(111,87,74,255))
-    draw.arc((cx-43,tower_top+135,cx+43,tower_top+246), 180, 360, fill=(40,61,73,255), width=16)
-    draw.line((cx,tower_top-92,cx,tower_top-8), fill=(248,226,181,255), width=13)
-    draw.line((cx-27,tower_top-67,cx+27,tower_top-67), fill=(248,226,181,255), width=13)
-    # Facade door, warm windows and arch details.
-    draw.rectangle((cx-52,1135,cx+52,1330), fill=(63,54,51,255))
-    draw.arc((cx-52,1090,cx+52,1195), 180, 360, fill=(237,213,175,255), width=8)
-    for wx in [cx-153,cx+153]:
-        draw.rounded_rectangle((wx-31,1030,wx+31,1140), radius=28, fill=(255,205,125,255), outline=(112,83,65,255), width=8)
-        draw.line((wx,1035,wx,1135), fill=(118,89,67,255), width=6)
-        draw.line((wx-26,1084,wx+26,1084), fill=(118,89,67,255), width=6)
-    # Shoreline palms frame the church.
-    for px, py, lean in [(95,1300,45),(940,1285,-55),(180,1210,28),(875,1195,-35)]:
-        end=(px+lean,py-330)
-        draw.line((px,py,end[0],end[1]), fill=(76,58,43,255), width=20)
-        for j in range(7):
-            ang=(-155 + j*30) * math.pi/180
-            ex=end[0]+math.cos(ang)*150
-            ey=end[1]+math.sin(ang)*90
-            draw.line((end[0],end[1],ex,ey), fill=(55,95,66,255), width=14)
-            for leaf in range(1,6):
-                lx=end[0]+(ex-end[0])*leaf/6
-                ly=end[1]+(ey-end[1])*leaf/6
-                draw.line((lx,ly,lx-18,ly+16), fill=(69,112,73,255), width=5)
-
-    if scene_index == 2:
-        # A small distant sailing vessel suggests the recorded later journey, without depicting a named person.
-        sx, sy = 825, 1010
-        draw.polygon([(sx-100,sy),(sx+110,sy),(sx+72,sy+42),(sx-68,sy+42)], fill=(57,45,42,255))
-        draw.line((sx,sy-210,sx,sy+5), fill=(55,48,43,255), width=11)
-        draw.polygon([(sx-7,sy-192),(sx-115,sy-35),(sx-7,sy-35)], fill=(233,220,189,255))
-        draw.polygon([(sx+10,sy-165),(sx+102,sy-30),(sx+10,sy-30)], fill=(201,184,153,255))
-        # understated memorial marker on the shore
-        draw.rectangle((115,1410,143,1525), fill=(202,188,161,255))
-        draw.rectangle((84,1444,174,1472), fill=(202,188,161,255))
-
-    # Fine grain and soft vignette for an illustrated, cinematic finish.
-    overlay = Image.new("RGBA", (W,H), (0,0,0,0))
-    od = ImageDraw.Draw(overlay)
-    for side in range(65):
-        alpha = int(36 * (1 - side/65))
-        od.rectangle((side,side,W-side,H-side), outline=(8,18,29,alpha), width=2)
-    image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
-    image.save(output, "PNG", optimize=True)
-    return {"provider":"Original CMH illustration", "attribution":"Original procedural artwork"}
 
 def caption_font(size):
     candidates = [
@@ -317,7 +304,48 @@ def caption_png(text, output):
     canvas.save(output)
 
 
-def make_clip(index, image_path, narration, audio_seconds, output):
+def header_png(title, location, output):
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle((55, 70, W - 55, 300), radius=36, fill=(8, 28, 47, 218),
+                           outline=(244, 194, 103, 235), width=3)
+    title_font, place_font = caption_font(46), caption_font(30)
+    lines = wrap_text(draw, title, title_font, W - 170)[:2]
+    y = 100 if len(lines) == 1 else 82
+    for line in lines:
+        width = draw.textlength(line, font=title_font)
+        draw.text(((W - width) / 2, y), line, font=title_font, fill="white",
+                  stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        y += 58
+    width = draw.textlength(location, font=place_font)
+    draw.text(((W - width) / 2, 235), location, font=place_font,
+              fill=(255, 220, 151, 255))
+    canvas.save(output)
+
+
+def subscribe_png(output):
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle((80, 605, W - 80, 1160), radius=46,
+                           fill=(5, 22, 42, 232), outline=(244, 194, 103, 245), width=4)
+    brand_font, body_font, button_font = caption_font(42), caption_font(46), caption_font(34)
+    brand = "Christian Melody Hub"
+    width = draw.textlength(brand, font=brand_font)
+    draw.text(((W - width) / 2, 685), brand, font=brand_font, fill=(255, 220, 151, 255))
+    lines = wrap_text(draw, "ഇത്തരം പൈതൃക കഥകൾക്കായി", body_font, W - 220)
+    y = 800
+    for line in lines:
+        width = draw.textlength(line, font=body_font)
+        draw.text(((W - width) / 2, y), line, font=body_font, fill="white")
+        y += 64
+    draw.rounded_rectangle((265, 980, 815, 1090), radius=52, fill=(190, 38, 48, 255))
+    button = "SUBSCRIBE"
+    width = draw.textlength(button, font=button_font)
+    draw.text(((W - width) / 2, 1012), button, font=button_font, fill="white")
+    canvas.save(output)
+
+
+def make_clip(index, image_path, narration, audio_seconds, output, title=None, location=None, subscribe=False):
     duration = audio_seconds + 0.8
     words = narration.split()
     chunks = [" ".join(words[i:i + 6]) for i in range(0, len(words), 6)]
@@ -334,10 +362,19 @@ def make_clip(index, image_path, narration, audio_seconds, output):
         png = OUT / f"caption_{index:02d}_{number:02d}.png"
         caption_png(chunk, png)
         overlays.append((begin, end, png))
+    if title:
+        png = OUT / f"title_{index:02d}.png"
+        header_png(title, location or "", png)
+        overlays.append((0.0, min(5.0, duration - 0.2), png))
+    if subscribe:
+        png = OUT / f"subscribe_{index:02d}.png"
+        subscribe_png(png)
+        overlays.append((max(0.0, duration - 4.8), duration - 0.2, png))
     frames = int(duration * 25)
-    zoom = "z='min(zoom+0.0006,1.14)'" if index % 2 == 0 else "z='if(eq(on,1),1.14,max(zoom-0.0006,1.0))'"
-    filter_graph = (f"[0:v]scale=2400:1350,zoompan={zoom}:d={frames}:"
-                    f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={W}x{H}:fps=25,setsar=1[v0]")
+    zoom = "z='min(zoom+0.00045,1.12)'" if index % 2 == 0 else "z='if(eq(on,1),1.12,max(zoom-0.00045,1.0))'"
+    filter_graph = (f"[0:v]scale=2400:4267:force_original_aspect_ratio=increase,crop=2400:4267,"
+                    f"zoompan={zoom}:d={frames}:x='iw/2-(iw/zoom/2)':"
+                    f"y='ih/2-(ih/zoom/2)':s={W}x{H}:fps=25,setsar=1[v0]")
     for number, (begin, end, png) in enumerate(overlays):
         filter_graph += f";[v{number}][{number + 1}:v]overlay=enable='between(t,{begin:.2f},{end:.2f})'[v{number + 1}]"
     filter_graph += f";[v{len(overlays)}]fade=t=in:st=0:d=0.45,fade=t=out:st={duration - 0.45:.2f}:d=0.45[vout]"
@@ -355,27 +392,30 @@ def render_preview(church_id=None):
         raise RuntimeError("Set GEMINI_API_KEY or GROQ_API_KEY in .env.local before generating a story.")
     series, church = choose_record(church_id)
     OUT.mkdir(parents=True, exist_ok=True)
-    print(f"Preparing local preview: {church['name']} | {church['district']}", flush=True)
+    print(f"Preparing preview: {church['name']} | {church['district']}", flush=True)
+    global _CURRENT_CHURCH
+    _CURRENT_CHURCH = church
+    photo_path = OUT / "verified_church_photo.jpg"
+    image_credit = fetch_church_photo(church, photo_path)
     story = generate(church)
-    voice = quiz.Voice()  # Existing IndicF5 reference voice; no alternate voice fallback.
+    voice = quiz.Voice()  # Keep the existing IndicF5 reference voice.
 
-    global _CURRENT_CHURCH_QUERY
-    _CURRENT_CHURCH_QUERY = church["name"] + " " + church["location"] + " " + church["district"] + " Kerala"
-    images, audios, image_credits = [], [], []
+    images, audios = [], []
     for index, scene in enumerate(story["scenes"], start=1):
-        image_path = OUT / f"scene_{index:02d}.png"
-        image_prompt = STYLE + scene["image_prompt"]
-        image_credits.append(fetch_scene(image_prompt, image_path, index))
+        image_path = photo_path
         audio_path = OUT / f"narration_{index:02d}.wav"
-        seconds = voice.speak(scene["narration"], audio_path)
+        seconds = voice.speak(scene["narration_ml"], audio_path)
         images.append(image_path)
         audios.append((audio_path, seconds))
-        print(f"Scene {index}/4: illustration and cloned narration ready ({seconds:.1f}s)", flush=True)
+        print(f"Scene {index}/4: real church photo and cloned narration ready ({seconds:.1f}s)", flush=True)
 
     clips = []
     for index, (scene, audio, image) in enumerate(zip(story["scenes"], audios, images)):
         clip = OUT / f"clip_{index:02d}.mp4"
-        make_clip(index, image, scene["narration"], audio[1], clip)
+        make_clip(index, image, scene["narration_ml"], audio[1], clip,
+                  title=story["title_ml"] if index == 0 else None,
+                  location=f"{church['location']} · {church['district']}" if index == 0 else None,
+                  subscribe=index == len(story["scenes"]) - 1)
         clips.append(clip)
 
     concat = OUT / "clips.txt"
@@ -428,9 +468,10 @@ def render_preview(church_id=None):
         "district": church["district"],
         "location": church["location"],
         "title_ml": story["title_ml"],
-        "narration_ml": story["narration"],
+        "narration_ml": story["narration_ml"],
+        "subscribe_outro_ml": SUBSCRIBE_CTA,
         "sources": church["sources"],
-        "scene_image_credits": image_credits,
+        "church_image": image_credit,
         "editorial_caution": church["caution"],
         "duration_seconds": round(total_seconds, 2),
         "frame": "1080x1920",
@@ -444,14 +485,14 @@ def render_preview(church_id=None):
     previewed.add(church["id"])
     state["previewed_church_ids"] = sorted(previewed)
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"LOCAL PREVIEW READY (not uploaded): {final.resolve()}", flush=True)
+    print(f"PREVIEW READY (not uploaded): {final.resolve()}", flush=True)
     print(f"Review packet: {(OUT / 'review_packet.json').resolve()}", flush=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Create a local, source-backed animated Kerala church-history Short.")
+    parser = argparse.ArgumentParser(description="Create a source-backed animated Kerala church-history Short.")
     parser.add_argument("--church-id", help="Optional curated church ID; defaults to the first not-yet-uploaded record.")
-    parser.add_argument("--preview", action="store_true", help="Render a local review file; this tool never uploads.")
+    parser.add_argument("--preview", action="store_true", help="Render a review file; this tool never uploads.")
     args = parser.parse_args()
     if not args.preview:
         parser.error("--preview is required; uploading is intentionally not implemented in this draft.")
