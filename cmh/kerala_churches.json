@@ -1,7 +1,7 @@
 {
   "series": "Kerala Church Stories",
   "language": "Malayalam",
-  "record_policy": "One episode per church ID. Upload tracker must mark an ID used only after YouTube confirms a successful upload. If all records are used, stop and require new researched records.",
+  "record_policy": "One episode per church ID. Each church must have its own verified, licensed, exact church photograph with source-page, author, and license metadata; never substitute generic or AI-drawn church imagery. Mark an ID used only after YouTube confirms a successful upload. If records or verified photos are exhausted, stop and require new researched material.",
   "churches": [
     {
       "id": "st-francis-fort-kochi",
@@ -21,7 +21,13 @@
           "title": "St. Francis Church, Kochi — Kerala Tourism",
           "url": "https://www.keralatourism.org/kochi/st-francis-church.php"
         }
-      ]
+      ],
+      "church_image": {
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/2/23/Cochin_St._Francis_Church.jpg",
+        "source_page": "https://commons.wikimedia.org/wiki/File:Cochin_St._Francis_Church.jpg",
+        "author": "Lombardelli (Wikimedia Commons)",
+        "license": "CC0 1.0 Universal Public Domain Dedication"
+      }
     },
     {
       "id": "santa-cruz-basilica-fort-kochi",
