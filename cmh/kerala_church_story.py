@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import requests
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -196,12 +196,21 @@ def fetch_church_photo(church, output):
     image = ImageOps.exif_transpose(Image.open(BytesIO(response.content))).convert("RGB")
     if image.width < 800 or image.height < 1000:
         raise RuntimeError(f"Church photograph is too small: {image.width}x{image.height}")
-    ratio = W / H
-    crop_w = min(image.width, round(image.height * ratio))
-    crop_h = min(image.height, round(image.width / ratio))
-    left, top = (image.width - crop_w) // 2, (image.height - crop_h) // 2
-    image = image.crop((left, top, left + crop_w, top + crop_h)).resize((W, H), Image.Resampling.LANCZOS)
-    image.save(output, "JPEG", quality=94, optimize=True)
+    # Preserve the complete real church photograph in the vertical frame.
+    # A blurred, darkened copy fills the background; the original photo remains
+    # fully visible in front so the church facade is never cropped away.
+    background = ImageOps.fit(
+        image, (W, H), method=Image.Resampling.LANCZOS,
+        centering=(0.5, 0.5)
+    ).filter(ImageFilter.GaussianBlur(radius=34))
+    background = ImageEnhance.Brightness(background).enhance(0.48)
+    foreground = ImageOps.contain(
+        image, (W, H), method=Image.Resampling.LANCZOS
+    )
+    canvas = background.convert("RGB")
+    offset = ((W - foreground.width) // 2, (H - foreground.height) // 2)
+    canvas.paste(foreground, offset)
+    canvas.save(output, "JPEG", quality=95, optimize=True)
     return {
         "source_page": photo["source_page"],
         "author": photo["author"],
