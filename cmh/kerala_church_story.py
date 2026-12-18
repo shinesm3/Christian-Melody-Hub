@@ -175,11 +175,22 @@ def fetch_church_photo(church, output):
             f"No verified real church photo for {church['id']}. Add church_image fields: "
             + ", ".join(missing)
         )
-    response = requests.get(
-        photo["image_url"],
-        headers={"User-Agent": "Christian-Melody-Hub/1.0 (Kerala church story video)"},
-        timeout=90,
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Christian-Melody-Hub/1.0 (+https://github.com/shinesm3/Christian-Melody-Hub)",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    })
+    retry = Retry(
+        total=5, connect=5, read=5, status=5,
+        backoff_factor=3, status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset(["GET"]),
+        respect_retry_after_header=True,
     )
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    response = session.get(photo["image_url"], timeout=90)
     response.raise_for_status()
     from io import BytesIO
     image = ImageOps.exif_transpose(Image.open(BytesIO(response.content))).convert("RGB")
