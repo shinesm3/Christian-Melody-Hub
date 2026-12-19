@@ -10,7 +10,7 @@ on:
         default: st-francis-fort-kochi
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: cmh-kerala-church-preview
@@ -28,6 +28,47 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+
+      - name: Fetch the exact church photos automatically (retries; no laptop needed)
+        env:
+          CHURCH_ID: ${{ inputs.church_id }}
+          CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
+        run: |
+          pip install requests pillow
+          for attempt in 1 2 3 4; do
+            if python cmh/fetch_church_photos.py "$CHURCH_ID"; then
+              exit 0
+            fi
+            echo "Photo fetch attempt $attempt failed; waiting 120 seconds before retrying."
+            sleep 120
+          done
+          echo "::error::Could not fetch a licensed photo for $CHURCH_ID after 4 attempts. No video was made."
+          exit 1
+
+      - name: Save the fetched photos in the repo (so later runs never need Wikimedia)
+        env:
+          CHURCH_ID: ${{ inputs.church_id }}
+        run: |
+          if [ -d "cmh/church_photos/$CHURCH_ID" ]; then
+            git config user.name "cmh-photo-bot"
+            git config user.email "cmh-photo-bot@users.noreply.github.com"
+            git add "cmh/church_photos/$CHURCH_ID"
+            if git diff --cached --quiet; then
+              echo "Photos for $CHURCH_ID are already saved in the repo."
+            else
+              git commit -m "Save exact photos for $CHURCH_ID"
+              for attempt in 1 2 3 4; do
+                git fetch origin "$GITHUB_REF_NAME"
+                if git rebase "origin/$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then
+                  echo "Photos saved."
+                  exit 0
+                fi
+                git rebase --abort || true
+                sleep $((attempt * 3))
+              done
+              echo "::warning::Photos fetched but could not be pushed; this run continues, the next run will fetch again."
+            fi
+          fi
 
       - name: Install FFmpeg and Malayalam fonts
         run: |
@@ -52,7 +93,7 @@ jobs:
 
       - name: Validate preview files
         run: |
-          python -m py_compile cmh/kerala_church_story.py
+          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/fetch_church_photos.py cmh/church_outro.py
           python -m json.tool cmh/kerala_churches.json > /dev/null
 
       - name: Render preview only
