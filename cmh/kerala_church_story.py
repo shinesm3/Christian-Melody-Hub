@@ -26,7 +26,7 @@ import quiz_short as quiz  # noqa: E402
 import church_photo  # noqa: E402
 
 W, H = 1080, 1920
-SUBSCRIBE_CTA = "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി ചാനൽ സബ്സ്ക്രൈബ് ചെയ്യൂ."
+SUBSCRIBE_CTA = "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി ചാനൽ Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
