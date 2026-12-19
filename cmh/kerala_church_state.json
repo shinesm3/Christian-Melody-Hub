@@ -1,18 +1,23 @@
 {
   "series": "Kerala Church Stories",
-  "uploaded_church_ids": [],
+  "uploaded_church_ids": [
+    "st-francis-fort-kochi"
+  ],
   "episodes": {
     "st-francis-fort-kochi": {
       "video_id": "Sxr9KpF3AkA",
       "url": "https://youtu.be/Sxr9KpF3AkA",
-      "visibility": "pending_public",
+      "visibility": "public",
       "staged_at_utc": "2026-12-19T21:33:08.849992+00:00",
-      "title": "ഫോർട്ട് കൊച്ചി സെന്റ് ഫ്രാൻസിസ് പള്ളി ചരിത്രം | St. Francis Church #Shorts"
+      "title": "ഫോർട്ട് കൊച്ചി സെന്റ് ഫ്രാൻസിസ് പള്ളി ചരിത്രം | St. Francis Church #Shorts",
+      "published_at_utc": "2026-12-19T12:00:00+00:00"
     }
   },
-  "pending_public": {
+  "pending_public": null,
+  "last_published": {
     "church_id": "st-francis-fort-kochi",
-    "video_id": "Sxr9KpF3AkA"
-  },
-  "last_published": null
+    "video_id": "Sxr9KpF3AkA",
+    "url": "https://youtu.be/Sxr9KpF3AkA",
+    "published_at_utc": "2026-12-19T12:00:00+00:00"
+  }
 }
