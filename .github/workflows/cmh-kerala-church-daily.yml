@@ -1,0 +1,117 @@
+name: CMH Kerala Church Stories — Daily Public
+
+on:
+  schedule:
+    # 10:00 AM India Standard Time (UTC+05:30)
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload and publish the next unused church story (otherwise preview only)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cmh-kerala-church-daily-public
+  cancel-in-progress: false
+
+jobs:
+  church-story:
+    if: github.event_name == 'schedule' || inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install FFmpeg and Malayalam fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig libraqm-dev libfribidi-dev
+
+      - name: Install production dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests pillow google-api-python-client google-auth
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/ai4bharat/IndicF5.git
+          pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
+          pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Validate isolated Kerala series files
+        run: |
+          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/church_outro.py cmh/kerala_church_publish.py
+          python -m json.tool cmh/kerala_churches.json > /dev/null
+          python -m json.tool cmh/kerala_church_state.json > /dev/null
+
+      - name: Render and stage next unused church episode
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
+          VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
+          VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
+          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          NFE_STEPS: "32"
+          VOICE_SPEED: "1.0"
+          PYTHONUNBUFFERED: "1"
+          MALAYALAM_FONT: /usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf
+          CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://github.com/shinesm3/Christian-Melody-Hub)"
+        run: python -u cmh/kerala_church_publish.py --stage-next
+
+      - name: Commit upload history and any newly saved licensed photographs
+        run: |
+          git config user.name "cmh-bot"
+          git config user.email "cmh-bot@users.noreply.github.com"
+          git add cmh/kerala_church_state.json cmh/church_photos
+          if git diff --cached --quiet; then
+            echo "::error::No state change was recorded after staging the YouTube upload."
+            exit 1
+          fi
+          git commit -m "Record Kerala Church Stories upload"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Make the staged video public
+        env:
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
+          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+        run: python -u cmh/kerala_church_publish.py --publish-pending
+
+      - name: Commit final public status
+        if: success()
+        run: |
+          git config user.name "cmh-bot"
+          git config user.email "cmh-bot@users.noreply.github.com"
+          git add cmh/kerala_church_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Confirm Kerala Church Stories public release"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload production review packet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerala-church-story-production-${{ github.run_id }}
+          path: |
+            work_kerala_church/kerala_church_story_preview.mp4
+            work_kerala_church/review_packet.json
+          if-no-files-found: ignore
+          retention-days: 14
