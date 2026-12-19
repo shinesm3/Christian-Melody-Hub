@@ -125,7 +125,7 @@
     },
     {
       "id": "all-saints-church",
-      "approved": true,
+      "approved": false,
       "auto": true,
       "name": "All Saints Church",
       "location": "Kerala",
@@ -155,7 +155,8 @@
         {
           "commons": "File:Vithura.jpg"
         }
-      ]
+      ],
+      "blocked_reason": "Facts describe the town of Vithura, not the church"
     },
     {
       "id": "basilica-of-our-lady-of-snows",
@@ -199,7 +200,7 @@
     },
     {
       "id": "church-of-our-lady-of-hope",
-      "approved": true,
+      "approved": false,
       "auto": true,
       "name": "Church of Our Lady of Hope",
       "location": "Kerala",
@@ -229,11 +230,12 @@
         {
           "commons": "File:Lady of Hope Church campus in Vypin island, Kochi 14.jpg"
         }
-      ]
+      ],
+      "blocked_reason": "Facts are mostly about the island, not the church"
     },
     {
       "id": "church-of-saint-francis",
-      "approved": true,
+      "approved": false,
       "auto": true,
       "name": "Church of Saint Francis",
       "location": "Kochi",
@@ -263,7 +265,8 @@
         {
           "commons": "File:St Francis Church, Cochin.jpg"
         }
-      ]
+      ],
+      "blocked_reason": "Same church as st-francis-fort-kochi"
     },
     {
       "id": "infant-jesus-cathedral",
