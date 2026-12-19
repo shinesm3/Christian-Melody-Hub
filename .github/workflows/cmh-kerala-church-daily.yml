@@ -39,20 +39,28 @@ jobs:
       - name: Validate Kerala series files
         run: |
           pip install requests pillow google-api-python-client google-auth
-          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/church_outro.py cmh/fetch_church_photos.py cmh/kerala_church_publish.py
+          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/church_outro.py cmh/fetch_church_photos.py cmh/kerala_church_publish.py cmh/church_catalogue_refill.py
           python -m json.tool cmh/kerala_churches.json > /dev/null
           python -m json.tool cmh/kerala_church_state.json > /dev/null
+
+      - name: Refill the church list automatically (keeps at least 5 unused churches)
+        continue-on-error: true
+        env:
+          CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
+          ALLOW_SHAREALIKE: ${{ vars.ALLOW_SHAREALIKE || '0' }}
+        run: python -u cmh/church_catalogue_refill.py --min-unused 5 --add 10
 
       - name: Pick next unused church
         id: pick
         run: |
-          ID=$(python cmh/kerala_church_publish.py --next-id)
+          ID=$(python cmh/kerala_church_publish.py --next-id) || { echo "::error::No unused church with a licensed photo is left, even after the automatic refill."; exit 3; }
           echo "Next church: $ID"
           echo "church_id=$ID" >> "$GITHUB_OUTPUT"
 
       - name: Fetch the exact church photos automatically (4 tries)
         env:
           CHURCH_ID: ${{ steps.pick.outputs.church_id }}
+          ALLOW_SHAREALIKE: ${{ vars.ALLOW_SHAREALIKE || '0' }}
           CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
         run: |
           for attempt in 1 2 3 4; do
@@ -110,7 +118,7 @@ jobs:
         run: |
           git config user.name "cmh-church-bot"
           git config user.email "cmh-church-bot@users.noreply.github.com"
-          git add cmh/kerala_church_state.json cmh/church_photos
+          git add cmh/kerala_church_state.json cmh/kerala_churches.json cmh/church_photos
           if git diff --cached --quiet; then
             echo "::error::No state change was recorded after the upload."
             exit 1

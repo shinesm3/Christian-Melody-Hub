@@ -80,7 +80,7 @@ Editorial caution: {church['caution']}
 Source links for the description and review packet:
 {sources}
 
-Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
+Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited sources. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
 Return JSON only with keys: title_ml (maximum 60 Malayalam characters), scenes (exactly 4 objects, each with narration_ml in Malayalam script), hashtags (3-5 short tags). Do not return a separate full narration field and do not include the subscribe sentence; Python will append the required outro.
 Do not invent or describe replacement church pictures. The video will show the actual church photograph supplied for this church ID throughout.
 """

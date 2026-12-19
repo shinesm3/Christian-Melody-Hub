@@ -1,0 +1,247 @@
+"""Automatically add new Kerala church records to cmh/kerala_churches.json when the unused list runs low.
+
+  python cmh/church_catalogue_refill.py                  # keep at least 5 unused churches, add up to 10 per run
+  python cmh/church_catalogue_refill.py --min-unused 8 --add 12
+  python cmh/church_catalogue_refill.py --dry-run         # show what would be added
+
+Source of churches: the English Wikipedia category tree "Churches in Kerala" (and "Cathedrals in Kerala").
+For each article the script keeps:
+  * only plain factual sentences from the article text (no legend / "believed" / "said to" sentences),
+  * only photographs that exist on Wikimedia Commons, have an allowed licence (church_photo.allowed_license),
+    are at least 1200 px, and are the article's lead image or carry the church's name in the file name,
+so every record has real, exact-church, licensed photos. A church with fewer than 5 usable facts or no usable
+photo is skipped. Records are marked "auto": true and "approved": true; set "approved": false to block one.
+Never fails the daily run by itself (the workflow runs it with continue-on-error).
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import church_photo as cp  # noqa: E402
+
+BANK = HERE / "kerala_churches.json"
+STATE = HERE / "kerala_church_state.json"
+WIKI_API = "https://en.wikipedia.org/w/api.php"
+ROOT_CATEGORIES = ["Category:Churches in Kerala", "Category:Cathedrals in Kerala"]
+MAX_DEPTH = 3
+MAX_CANDIDATES_CHECKED = 80
+
+BAD_TITLE = re.compile(r"\b(temple|mosque|masjid|school|college|hospital|university|seminary|diocese|archdiocese|"
+                       r"list of|cemetery|monastery|convent|ashram|institute|bank|hotel|church of south india|"
+                       r"church of england|association|society|synod|congregation)\b", re.I)
+LEGEND = re.compile(r"\b(legend|legends|believed|said to|reportedly|allegedly|according to tradition|traditionally|"
+                    r"myth|miracle|miraculous|apostle|st\. thomas the apostle|folklore|rumou?r|claimed)\b", re.I)
+BAD_IMAGE = re.compile(r"(logo|flag|map|icon|symbol|seal|coat[_ ]of|emblem|signature|commons-|wikidata|"
+                       r"question[_ ]book|ambox|stub|portrait|bishop|priest|cardinal|poster|banner)", re.I)
+GENERIC_WORDS = {"church", "chapel", "saint", "basilica", "cathedral", "kerala", "kochi", "cochin", "india", "the",
+                 "mary", "marys", "jacobite", "orthodox", "syrian", "catholic", "forane", "malankara", "malabar",
+                 "christ", "king", "holy", "lady", "our", "and", "jpg", "jpeg", "png", "file"}
+
+
+def get_json(url, **params):
+    return cp._get(url, params=params).json()
+
+
+def slug(text):
+    s = re.sub(r"[^a-z0-9]+", "-", text.lower().replace("'", "")).strip("-")
+    return s[:70].strip("-")
+
+
+def name_key(text):
+    return re.sub(r"[^a-z0-9]", "", re.sub(r",.*$", "", re.sub(r"\(.*?\)", "", text.lower())))
+
+
+def unused_count(bank, state):
+    used = set(state.get("uploaded_church_ids", []))
+    n = 0
+    for c in bank["churches"]:
+        if c["id"] in used or c.get("approved", True) is False:
+            continue
+        if c.get("photos") or cp.saved_photos(c):
+            n += 1
+    return n
+
+
+def category_pages(root):
+    """Breadth-first walk of a category tree; yields (page title, category name it was found in)."""
+    seen_cats, queue, out, seen_pages = set(), [(root, 0)], [], set()
+    while queue:
+        cat, depth = queue.pop(0)
+        if cat in seen_cats:
+            continue
+        seen_cats.add(cat)
+        cont = {}
+        while True:
+            data = get_json(WIKI_API, action="query", format="json", list="categorymembers", cmtitle=cat,
+                            cmlimit=500, cmtype="page|subcat", **cont)
+            for m in data.get("query", {}).get("categorymembers", []):
+                if m["ns"] == 14 and depth < MAX_DEPTH:
+                    queue.append((m["title"], depth + 1))
+                elif m["ns"] == 0 and m["title"] not in seen_pages:
+                    seen_pages.add(m["title"])
+                    out.append((m["title"], cat))
+            if "continue" in data:
+                cont = data["continue"]
+            else:
+                break
+    return out
+
+
+def place_from_category(cat):
+    m = re.match(r"Category:Churches in (.+?)(?: district)?$", cat)
+    return m.group(1).strip() if m else "Kerala"
+
+
+def clean_facts(extract, limit=10):
+    text = re.sub(r"\[\d+\]|\[citation needed\]", "", extract or "")
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", re.sub(r"\s+", " ", text))
+    facts, seen = [], set()
+    for s in sentences:
+        s = s.strip()
+        if s in seen:
+            continue
+        seen.add(s)
+        if not (40 <= len(s) <= 320) or LEGEND.search(s) or re.search(r"[^\x00-\u024f\u2010-\u2027\u20b9]", s):
+            continue
+        facts.append(s)
+        if len(facts) >= limit:
+            break
+    return facts
+
+
+def title_tokens(title):
+    words = re.findall(r"[a-z]{4,}", re.sub(r"\(.*?\)", "", title.lower()))
+    return [w for w in words if w not in GENERIC_WORDS]
+
+
+def pick_photos(page, title, want=4):
+    """Commons photos for this article: lead image plus images whose file name carries the church's own name."""
+    tokens = title_tokens(title)
+    names = []
+    lead = page.get("pageimage")
+    if lead:
+        names.append("File:" + lead.replace("_", " "))
+    for im in page.get("images", []):
+        t = im["title"]
+        low = t.lower()
+        if not low.endswith((".jpg", ".jpeg", ".png")) or BAD_IMAGE.search(low) or t in names:
+            continue
+        if tokens and any(tok in low for tok in tokens):
+            names.append(t)
+    good = []
+    for name in names[:14]:
+        try:
+            info = cp.commons_info(name)
+            if info["mime"] not in ("image/jpeg", "image/png") or max(info["width"], info["height"]) < cp.MIN_LONG_SIDE:
+                continue
+            if not cp.allowed_license(info["license"]):
+                continue
+            good.append({"commons": name})
+        except Exception:
+            continue          # not on Commons, or a lookup problem: skip this file
+        if len(good) >= want:
+            break
+    return good
+
+
+def build_record(title, cat, page, existing_keys, existing_ids):
+    name = re.sub(r",.*$", "", re.sub(r"\s*\(.*?\)\s*$", "", title)).strip()
+    rid = slug(name)
+    if not rid or rid in existing_ids or name_key(name) in existing_keys:
+        return None, "already in the list"
+    if BAD_TITLE.search(title) or not re.search(r"church|basilica|cathedral|chapel|pally", title + " " + (page.get("extract") or "")[:300], re.I):
+        return None, "not a single church article"
+    extract = page.get("extract") or ""
+    if len(extract) < 700:
+        return None, "article too short"
+    facts = clean_facts(extract)
+    if len(facts) < 5:
+        return None, f"only {len(facts)} usable facts"
+    photos = pick_photos(page, name)
+    if not photos:
+        return None, "no licensed exact-church photo"
+    place = place_from_category(cat)
+    return {
+        "id": rid, "approved": True, "auto": True,
+        "name": name, "location": place, "district": place,
+        "tradition": "Kerala Christian heritage",
+        "episode_angle": f"The history of {name}",
+        "verified_facts": facts,
+        "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, "
+                   "miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+        "sources": [{"title": f"Wikipedia - {title}", "url": "https://en.wikipedia.org/wiki/" + title.replace(" ", "_")}],
+        "photos": photos,
+    }, "ok"
+
+
+def fetch_page(title):
+    data = get_json(WIKI_API, action="query", format="json", titles=title, prop="extracts|images|pageimages",
+                    explaintext=1, exsectionformat="plain", imlimit=60, piprop="name", redirects=1)
+    return next(iter(data["query"]["pages"].values()))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--min-unused", type=int, default=5)
+    ap.add_argument("--add", type=int, default=10)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    bank = json.loads(BANK.read_text(encoding="utf-8"))
+    state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    have = unused_count(bank, state)
+    print(f"Unused churches with photos: {have} (minimum wanted: {args.min_unused})", flush=True)
+    if have >= args.min_unused:
+        print("List is healthy; nothing to add.")
+        return
+
+    existing_ids = {c["id"] for c in bank["churches"]}
+    existing_keys = {name_key(c["name"]) for c in bank["churches"]}
+    candidates, seen = [], set()
+    for root in ROOT_CATEGORIES:
+        try:
+            for title, cat in category_pages(root):
+                if title not in seen:
+                    seen.add(title)
+                    candidates.append((title, cat))
+        except Exception as exc:
+            print(f"category {root} failed: {exc}", flush=True)
+    print(f"{len(candidates)} candidate articles found.", flush=True)
+
+    added, checked = [], 0
+    for title, cat in sorted(candidates):
+        if len(added) >= args.add or checked >= MAX_CANDIDATES_CHECKED:
+            break
+        if name_key(title) in existing_keys or slug(re.sub(r",.*$", "", re.sub(r"\(.*?\)", "", title)).strip()) in existing_ids:
+            continue
+        checked += 1
+        try:
+            record, why = build_record(title, cat, fetch_page(title), existing_keys, existing_ids)
+        except Exception as exc:
+            print(f"skip {title}: {exc}", flush=True)
+            continue
+        if record is None:
+            print(f"skip {title}: {why}", flush=True)
+            continue
+        print(f"ADD  {record['id']} | {len(record['verified_facts'])} facts | {len(record['photos'])} photo(s)", flush=True)
+        added.append(record)
+        existing_ids.add(record["id"])
+        existing_keys.add(name_key(record["name"]))
+
+    if not added:
+        print("No new churches qualified in this run.")
+        return
+    if args.dry_run:
+        print(f"DRY RUN: would add {len(added)} church(es).")
+        return
+    bank["churches"].extend(added)
+    BANK.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Added {len(added)} church(es). Unused now: {unused_count(bank, state)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()
