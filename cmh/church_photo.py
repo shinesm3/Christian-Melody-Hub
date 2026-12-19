@@ -1,9 +1,12 @@
 """Exact-church photographs for the Kerala Church Stories series.
 
-Commons photos are licence-checked (CC0, public domain, CC BY; CC BY-SA only
-when ALLOW_SHAREALIKE=1). Local photos require a credit. No drawing fallback.
+Every church record lists real Commons photographs or permitted local photos.
+Commons licences are checked (CC0, public domain, CC BY; CC BY-SA only when
+ALLOW_SHAREALIKE=1). Saved photos are preferred so GitHub runs do not depend
+on Wikimedia availability. No drawing fallback.
 """
 import html
+import json
 import os
 import re
 import time
@@ -17,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 LOCAL_DIR = HERE / "church_photos"
 CACHE = Path(os.getenv("CHURCH_PHOTO_CACHE", HERE.parent / "work_kerala_church" / "photos"))
 API = "https://commons.wikimedia.org/w/api.php"
-UA = os.getenv("CMH_USER_AGENT", "ChristianMelodyHub-ChurchStories/1.0")
+UA = os.getenv("CMH_USER_AGENT", "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests")
 MIN_LONG_SIDE = 1200
 
 
@@ -43,10 +46,17 @@ def strip_html(value):
 
 
 def _get(url, **kwargs):
-    for attempt in range(4):
-        response = requests.get(url, headers={"User-Agent": UA}, timeout=60, **kwargs)
+    response = None
+    for attempt in range(5):
+        response = requests.get(url, headers={"User-Agent": UA}, timeout=90, **kwargs)
         if response.status_code in (429, 500, 502, 503, 504):
-            time.sleep(3 * (attempt + 1))
+            wait = 10 * (attempt + 1)
+            try:
+                wait = min(120, max(wait, int(response.headers.get("Retry-After", 0))))
+            except (ValueError, AttributeError):
+                pass
+            print(f"Wikimedia busy (HTTP {response.status_code}); waiting {wait}s (attempt {attempt + 1}/5)", flush=True)
+            time.sleep(wait)
             continue
         response.raise_for_status()
         return response
@@ -70,7 +80,26 @@ def commons_info(title):
             "author": strip_html(meta.get("Artist", {}).get("value", "")) or "Unknown author"}
 
 
+def saved_photos(church):
+    folder = LOCAL_DIR / church["id"]
+    sidecar = folder / "credits.json"
+    if not sidecar.is_file():
+        return []
+    items = json.loads(sidecar.read_text(encoding="utf-8"))
+    photos = []
+    for item in items:
+        path = folder / item["file_name"]
+        if path.is_file():
+            photos.append({"path": path, "credit": item["credit"], "source": item["source"],
+                           "license": item["license"], "author": item["author"], "file": item["file"]})
+    return photos
+
+
 def resolve_photos(church, want=4):
+    saved = saved_photos(church)
+    if saved:
+        print(f"Using {len(saved)} saved photo(s) from cmh/church_photos/{church['id']}", flush=True)
+        return saved[:want]
     CACHE.mkdir(parents=True, exist_ok=True)
     folder = CACHE / church["id"]
     folder.mkdir(parents=True, exist_ok=True)
@@ -116,8 +145,7 @@ def frame_9x16(src, out, credit=None, credit_font=None):
     bg = ImageOps.fit(img, (W, H), method=Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(34))
     bg = Image.eval(bg, lambda value: int(value * 0.5))
     fg = ImageOps.contain(img, (W - 60, int(H * 0.64)), method=Image.Resampling.LANCZOS)
-    x = (W - fg.width) // 2
-    y = 230 + (int(H * 0.64) - fg.height) // 2
+    x, y = (W - fg.width) // 2, 230 + (int(H * 0.64) - fg.height) // 2
     shadow = Image.new("RGBA", (fg.width + 60, fg.height + 60), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rectangle((30, 30, fg.width + 30, fg.height + 30), fill=(0, 0, 0, 170))
     shadow = shadow.filter(ImageFilter.GaussianBlur(16))
