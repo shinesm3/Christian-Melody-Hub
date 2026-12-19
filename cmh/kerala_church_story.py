@@ -23,6 +23,7 @@ STATE = OUT / "series_state.json"
 
 sys.path.insert(0, str(HERE))
 import quiz_short as quiz  # noqa: E402
+import church_photo  # noqa: E402
 
 W, H = 1080, 1920
 SUBSCRIBE_CTA = "ഇത്തരം പൈതൃക കഥകൾക്കായി Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
@@ -371,7 +372,7 @@ def make_clip(index, image_path, narration, audio_seconds, output, title=None, l
         subscribe_png(png)
         overlays.append((max(0.0, duration - 4.8), duration - 0.2, png))
     frames = int(duration * 25)
-    zoom = "z='min(zoom+0.00045,1.12)'" if index % 2 == 0 else "z='if(eq(on,1),1.12,max(zoom-0.00045,1.0))'"
+    zoom = "z='min(zoom+0.0003,1.05)'" if index % 2 == 0 else "z='if(eq(on,1),1.05,max(zoom-0.0003,1.0))'"
     filter_graph = (f"[0:v]scale=2400:4267:force_original_aspect_ratio=increase,crop=2400:4267,"
                     f"zoompan={zoom}:d={frames}:x='iw/2-(iw/zoom/2)':"
                     f"y='ih/2-(ih/zoom/2)':s={W}x{H}:fps=25,setsar=1[v0]")
@@ -395,14 +396,14 @@ def render_preview(church_id=None):
     print(f"Preparing preview: {church['name']} | {church['district']}", flush=True)
     global _CURRENT_CHURCH
     _CURRENT_CHURCH = church
-    photo_path = OUT / "verified_church_photo.jpg"
-    image_credit = fetch_church_photo(church, photo_path)
+    photos = church_photo.resolve_photos(church)
     story = generate(church)
     voice = quiz.Voice()  # Keep the existing IndicF5 reference voice.
 
-    images, audios = [], []
+    images, audios, image_credits = [], [], []
     for index, scene in enumerate(story["scenes"], start=1):
-        image_path = photo_path
+        image_path = OUT / f"church_scene_{index:02d}.png"
+        image_credits.append(church_photo.make_scene(church, index, image_path, photos=photos, credit_font=caption_font(30)))
         audio_path = OUT / f"narration_{index:02d}.wav"
         seconds = voice.speak(scene["narration_ml"], audio_path)
         images.append(image_path)
@@ -471,7 +472,7 @@ def render_preview(church_id=None):
         "narration_ml": story["narration_ml"],
         "subscribe_outro_ml": SUBSCRIBE_CTA,
         "sources": church["sources"],
-        "church_image": image_credit,
+        "church_photos": image_credits,
         "editorial_caution": church["caution"],
         "duration_seconds": round(total_seconds, 2),
         "frame": "1080x1920",
