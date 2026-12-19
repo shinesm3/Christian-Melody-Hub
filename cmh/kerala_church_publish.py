@@ -1,0 +1,163 @@
+"""Production runner for the isolated Kerala Church Stories series.
+
+Uploads one curated church episode at a time. It stages as unlisted, records the
+YouTube video ID in repository state, and only then changes visibility to public.
+A pending upload is finalized before any new episode is rendered.
+"""
+import argparse
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+ROOT = Path(__file__).resolve().parents[1]
+CMH = ROOT / "cmh"
+BANK = CMH / "kerala_churches.json"
+STATE = CMH / "kerala_church_state.json"
+OUTPUT = ROOT / "work_kerala_church" / "kerala_church_story_preview.mp4"
+REPORT = ROOT / "work_kerala_church" / "review_packet.json"
+
+
+def read_json(path, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def youtube():
+    required = ("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET",
+                "CMH_YOUTUBE_REFRESH_TOKEN", "CMH_YOUTUBE_CHANNEL_ID")
+    missing = [name for name in required if not os.getenv(name, "").strip()]
+    if missing:
+        raise RuntimeError("Missing GitHub Actions secrets/variable: " + ", ".join(missing))
+    credentials = Credentials(
+        None, refresh_token=os.environ["CMH_YOUTUBE_REFRESH_TOKEN"],
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=os.environ["GOOGLE_OAUTH_CLIENT_ID"],
+        client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"])
+    service = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    expected = os.environ["CMH_YOUTUBE_CHANNEL_ID"].strip()
+    actual = [x["id"] for x in service.channels().list(part="id", mine=True).execute().get("items", [])]
+    if expected not in actual:
+        raise RuntimeError("YouTube OAuth token does not belong to the configured channel.")
+    return service
+
+
+def select_next(bank, state):
+    used = set(state.get("uploaded_church_ids", []))
+    photo_root = CMH / "church_photos"
+    for church in bank["churches"]:
+        if church["id"] in used or church.get("approved", True) is False:
+            continue
+        has_saved = (photo_root / church["id"] / "credits.json").is_file()
+        has_candidates = bool(church.get("photos"))
+        if has_saved or has_candidates:
+            return church
+    raise RuntimeError(
+        "No unused curated church with a real-photo source remains. Add researched church records "
+        "and verified, licensed exact-church photographs before the next scheduled publication. "
+        "No repeat will be made."
+    )
+
+
+def make_description(church, report):
+    lines = [
+        f"{church['name']} | {church['location']}, {church['district']}",
+        "",
+        "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ ചരിത്രവും വിശേഷങ്ങളും മലയാളത്തിൽ.",
+        "",
+        "Sources:",
+    ]
+    lines.extend(f"- {s['title']}: {s['url']}" for s in church.get("sources", []))
+    lines += ["", "Photograph credits:"]
+    for item in report.get("church_photos", []):
+        lines.append(f"- {item.get('attribution', 'Photograph attribution unavailable')} | "
+                     f"{item.get('source', '')} | {item.get('license', '')}")
+    lines += ["", "#Shorts #KeralaChurchHistory #MalayalamChristian #ChristianMelodyHub"]
+    return "\n".join(lines)
+
+
+def publish_pending(yt, state):
+    pending = state.get("pending_public")
+    if not pending:
+        return False
+    yt.videos().update(
+        part="status",
+        body={"id": pending["video_id"], "status": {"privacyStatus": "public"}}
+    ).execute()
+    episode = state.setdefault("episodes", {}).setdefault(pending["church_id"], {})
+    episode["visibility"] = "public"
+    episode["published_at_utc"] = datetime.now(timezone.utc).isoformat()
+    state["uploaded_church_ids"] = sorted(set(state.get("uploaded_church_ids", [])) | {pending["church_id"]})
+    state["last_published"] = {"church_id": pending["church_id"], "video_id": pending["video_id"],
+                               "url": "https://youtu.be/" + pending["video_id"],
+                               "published_at_utc": episode["published_at_utc"]}
+    state["pending_public"] = None
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print("PUBLIC: https://youtu.be/" + pending["video_id"], flush=True)
+    return True
+
+
+def stage_one(yt, bank, state):
+    import kerala_church_story as renderer
+    church = select_next(bank, state)
+    print(f"Selected unused church: {church['id']} — {church['name']}", flush=True)
+    renderer.render_preview(church["id"])
+    if not OUTPUT.is_file() or OUTPUT.stat().st_size < 100_000:
+        raise RuntimeError("Rendered MP4 is missing or unexpectedly small.")
+    report = read_json(REPORT, {})
+    if report.get("church_id") != church["id"]:
+        raise RuntimeError("Review packet church ID does not match selected church.")
+    title = f"{report['title_ml']} | {church['name']} #Shorts"
+    title = title[:100]
+    body = {
+        "snippet": {"title": title, "description": make_description(church, report),
+                    "tags": ["Kerala Church History", "Malayalam Christian", "Church Stories",
+                             "Christian Melody Hub", "Shorts"], "categoryId": "22"},
+        "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False,
+                   "containsSyntheticMedia": True}
+    }
+    result = yt.videos().insert(
+        part="snippet,status", body=body,
+        media_body=MediaFileUpload(str(OUTPUT), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
+    ).execute()
+    video_id = result.get("id")
+    if not video_id:
+        raise RuntimeError("YouTube did not return a video ID; state was not advanced.")
+    state.setdefault("episodes", {})[church["id"]] = {
+        "video_id": video_id, "url": "https://youtu.be/" + video_id,
+        "visibility": "pending_public", "staged_at_utc": datetime.now(timezone.utc).isoformat(),
+        "title": title
+    }
+    state["pending_public"] = {"church_id": church["id"], "video_id": video_id}
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"STAGED UNLISTED: https://youtu.be/{video_id}", flush=True)
+    print("State recorded. The workflow must commit this state before making the video public.", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--stage-next", action="store_true")
+    parser.add_argument("--publish-pending", action="store_true")
+    args = parser.parse_args()
+    if args.stage_next == args.publish_pending:
+        parser.error("Choose exactly one of --stage-next or --publish-pending.")
+    state = read_json(STATE, {"uploaded_church_ids": [], "episodes": {}, "pending_public": None})
+    yt = youtube()
+    if args.publish_pending:
+        if not publish_pending(yt, state):
+            print("No pending video to publish.", flush=True)
+        return
+    if state.get("pending_public"):
+        raise RuntimeError(
+            "An unlisted episode is already pending. Finalize it explicitly with --publish-pending "
+            "before staging another episode."
+        )
+    bank = read_json(BANK, {})
+    stage_one(yt, bank, state)
+
+
+if __name__ == "__main__":
+    main()
