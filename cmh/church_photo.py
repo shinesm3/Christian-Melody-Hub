@@ -45,9 +45,9 @@ def strip_html(value):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", value or ""))).strip()
 
 
-def _get(url, **kwargs):
+def _get(url, attempts=5, **kwargs):
     response = None
-    for attempt in range(5):
+    for attempt in range(attempts):
         response = requests.get(url, headers={"User-Agent": UA}, timeout=90, **kwargs)
         if response.status_code in (429, 500, 502, 503, 504):
             wait = 10 * (attempt + 1)
@@ -55,7 +55,7 @@ def _get(url, **kwargs):
                 wait = min(120, max(wait, int(response.headers.get("Retry-After", 0))))
             except (ValueError, AttributeError):
                 pass
-            print(f"Wikimedia busy (HTTP {response.status_code}); waiting {wait}s (attempt {attempt + 1}/5)", flush=True)
+            print(f"Wikimedia busy (HTTP {response.status_code}); waiting {wait}s (attempt {attempt + 1}/{attempts})", flush=True)
             time.sleep(wait)
             continue
         response.raise_for_status()
@@ -64,9 +64,9 @@ def _get(url, **kwargs):
     return response
 
 
-def commons_info(title):
+def commons_info(title, width=1920):
     params = {"action": "query", "format": "json", "titles": title, "prop": "imageinfo",
-              "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 2400}
+              "iiprop": "url|size|mime|extmetadata", "iiurlwidth": width}
     data = _get(API, params=params).json()
     page = next(iter(data["query"]["pages"].values()))
     if "imageinfo" not in page:
@@ -74,11 +74,10 @@ def commons_info(title):
     info = page["imageinfo"][0]
     meta = info.get("extmetadata", {})
     return {"title": title, "page": info.get("descriptionurl", ""),
-            "url": info.get("thumburl") or info["url"], "width": info["width"],
-            "height": info["height"], "mime": info.get("mime", ""),
+            "url": info.get("thumburl") or info["url"], "original_url": info["url"],
+            "width": info["width"], "height": info["height"], "mime": info.get("mime", ""),
             "license": meta.get("LicenseShortName", {}).get("value", ""),
             "author": strip_html(meta.get("Artist", {}).get("value", "")) or "Unknown author"}
-
 
 def saved_photos(church):
     folder = LOCAL_DIR / church["id"]
@@ -95,7 +94,52 @@ def saved_photos(church):
     return photos
 
 
-def resolve_photos(church, want=4):
+STANDARD_WIDTHS = (1920, 1280, 960)
+
+
+def download_commons(title, dest):
+    from urllib.parse import quote
+    errors = []
+    base = commons_info(title, STANDARD_WIDTHS[0])
+    for width in [w for w in STANDARD_WIDTHS if w < base["width"]]:
+        try:
+            info = commons_info(title, width)
+            dest.write_bytes(_get(info["url"], attempts=3).content)
+            return info
+        except Exception as exc:
+            errors.append(f"{width}px thumbnail: {exc}")
+    name = title.split(":", 1)[-1].replace(" ", "_")
+    for url in (f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(name)}?width=1280",
+                f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(name)}"):
+        try:
+            dest.write_bytes(_get(url, attempts=3).content)
+            return base
+        except Exception as exc:
+            errors.append(f"FilePath: {exc}")
+    try:
+        dest.write_bytes(_get(base["original_url"], attempts=2).content)
+        return base
+    except Exception as exc:
+        errors.append(f"original: {exc}")
+    raise RuntimeError("download refused: " + " | ".join(errors))
+
+
+def save_to_repo(church, photos):
+    import shutil
+    folder = LOCAL_DIR / church["id"]
+    folder.mkdir(parents=True, exist_ok=True)
+    items = []
+    for n, p in enumerate(photos, 1):
+        name = f"photo_{n}.jpg"
+        if Path(p["path"]).resolve() != (folder / name).resolve():
+            shutil.copyfile(p["path"], folder / name)
+        items.append({"file_name": name, "file": p["file"], "author": p["author"],
+                      "license": p["license"], "source": p["source"], "credit": p["credit"]})
+    (folder / "credits.json").write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Saved {len(items)} photo(s) in cmh/church_photos/{church['id']}", flush=True)
+
+
+def resolve_photos(church, want=4, save=True):
     saved = saved_photos(church)
     if saved:
         print(f"Using {len(saved)} saved photo(s) from cmh/church_photos/{church['id']}", flush=True)
@@ -116,16 +160,14 @@ def resolve_photos(church, want=4):
                     raise RuntimeError(f"licence not allowed: {info['license'] or 'unknown'}")
                 dest = folder / f"photo_{n}.jpg"
                 if not dest.exists():
-                    dest.write_bytes(_get(info["url"]).content)
-                credit = f"{info['author']} / {info['license']} / Wikimedia Commons"
-                photos.append({"path": dest, "credit": credit, "source": info["page"],
-                               "license": info["license"], "author": info["author"], "file": info["title"]})
+                    download_commons(entry["commons"], dest)
+                photos.append({"path": dest, "credit": f"{info['author']} / {info['license']} / Wikimedia Commons",
+                               "source": info["page"], "license": info["license"],
+                               "author": info["author"], "file": info["title"]})
             elif "local" in entry:
                 path = LOCAL_DIR / entry["local"]
-                if not path.is_file():
-                    raise RuntimeError(f"local photo missing: {path}")
-                if not entry.get("credit"):
-                    raise RuntimeError("local photo needs a 'credit' (owner or permission)")
+                if not path.is_file() or not entry.get("credit"):
+                    raise RuntimeError("local photo missing or credit not provided")
                 photos.append({"path": path, "credit": entry["credit"], "source": "local file",
                                "license": "permission", "author": entry["credit"], "file": entry["local"]})
         except Exception as exc:
@@ -137,8 +179,9 @@ def resolve_photos(church, want=4):
                            " | ".join(problems or ["no photos listed"]))
     for problem in problems:
         print("photo skipped ->", problem, flush=True)
+    if save and any("commons" in e for e in church.get("photos", [])):
+        save_to_repo(church, photos)
     return photos
-
 
 def frame_9x16(src, out, credit=None, credit_font=None):
     img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
