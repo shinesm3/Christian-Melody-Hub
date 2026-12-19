@@ -151,9 +151,10 @@ def main():
             print("No pending video to publish.", flush=True)
         return
     if state.get("pending_public"):
-        publish_pending(yt, state)
-        print("Existing staged episode published; no second episode created in this run.", flush=True)
-        return
+        raise RuntimeError(
+            "An unlisted episode is already pending. Finalize it explicitly with --publish-pending "
+            "before staging another episode."
+        )
     bank = read_json(BANK, {})
     stage_one(yt, bank, state)
 
