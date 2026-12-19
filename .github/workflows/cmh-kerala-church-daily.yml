@@ -1,16 +1,18 @@
-name: CMH Kerala Church Stories — Daily Public
+name: CMH Kerala Church Stories - Daily Public
 
+# No "schedule:" on purpose (same method as Morning Blessing).
+# cron-job.org calls this workflow at 10:00 AM IST with {"ref":"main","inputs":{"privacy":"public"}}.
 on:
-  schedule:
-    # 10:00 AM India Standard Time (UTC+05:30)
-    - cron: "30 4 * * *"
   workflow_dispatch:
     inputs:
-      publish:
-        description: "Upload and publish the next unused church story (false = skip publishing)"
+      privacy:
+        description: "public = upload and publish now; unlisted = upload for review only"
         required: true
-        type: boolean
-        default: false
+        type: choice
+        default: unlisted
+        options:
+          - unlisted
+          - public
 
 permissions:
   contents: write
@@ -21,7 +23,6 @@ concurrency:
 
 jobs:
   church-story:
-    if: github.event_name == 'schedule' || inputs.publish == true
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -35,27 +36,58 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: Validate Kerala series files
+        run: |
+          pip install requests pillow google-api-python-client google-auth
+          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/church_outro.py cmh/fetch_church_photos.py cmh/kerala_church_publish.py
+          python -m json.tool cmh/kerala_churches.json > /dev/null
+          python -m json.tool cmh/kerala_church_state.json > /dev/null
+
+      - name: Pick next unused church
+        id: pick
+        run: |
+          ID=$(python cmh/kerala_church_publish.py --next-id)
+          echo "Next church: $ID"
+          echo "church_id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the exact church photos automatically (4 tries)
+        env:
+          CHURCH_ID: ${{ steps.pick.outputs.church_id }}
+          CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
+        run: |
+          for attempt in 1 2 3 4; do
+            if python cmh/fetch_church_photos.py "$CHURCH_ID"; then
+              exit 0
+            fi
+            echo "Photo fetch attempt $attempt failed; waiting 120 seconds."
+            if [ "$attempt" -lt 4 ]; then sleep 120; fi
+          done
+          echo "::error::No licensed photo could be fetched for $CHURCH_ID. Nothing was uploaded."
+          exit 1
+
       - name: Install FFmpeg and Malayalam fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig libraqm-dev libfribidi-dev
 
+      - name: Restore IndicF5 model cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/huggingface
+          key: cmh-kerala-story-indicf5-${{ runner.os }}-${{ hashFiles('cmh/kerala_church_story.py') }}
+          restore-keys: |
+            cmh-kerala-story-indicf5-${{ runner.os }}-
+            cmh-morning-indicf5-${{ runner.os }}-
+
       - name: Install production dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests pillow google-api-python-client google-auth
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
           pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Validate isolated Kerala series files
-        run: |
-          python -m py_compile cmh/kerala_church_story.py cmh/church_photo.py cmh/church_outro.py cmh/kerala_church_publish.py
-          python -m json.tool cmh/kerala_churches.json > /dev/null
-          python -m json.tool cmh/kerala_church_state.json > /dev/null
-
-      - name: Render and stage next unused church episode
+      - name: Render and upload the church episode (unlisted staging)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -66,7 +98,7 @@ jobs:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
-          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
           NFE_STEPS: "32"
           VOICE_SPEED: "1.0"
           PYTHONUNBUFFERED: "1"
@@ -74,42 +106,57 @@ jobs:
           CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://github.com/shinesm3/Christian-Melody-Hub)"
         run: python -u cmh/kerala_church_publish.py --stage-next
 
-      - name: Commit upload history and any newly saved licensed photographs
+      - name: Save upload history and photos (before going public)
         run: |
-          git config user.name "cmh-bot"
-          git config user.email "cmh-bot@users.noreply.github.com"
+          git config user.name "cmh-church-bot"
+          git config user.email "cmh-church-bot@users.noreply.github.com"
           git add cmh/kerala_church_state.json cmh/church_photos
           if git diff --cached --quiet; then
-            echo "::error::No state change was recorded after staging the YouTube upload."
+            echo "::error::No state change was recorded after the upload."
             exit 1
           fi
           git commit -m "Record Kerala Church Stories upload"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          for attempt in 1 2 3 4 5; do
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            sleep 5
+          done
+          echo "::error::History could not be pushed. The video stays UNLISTED; it will be published by the next run."
+          exit 1
 
-      - name: Make the staged video public
+      - name: Make the video public
+        if: inputs.privacy == 'public'
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
-          CMH_YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
         run: python -u cmh/kerala_church_publish.py --publish-pending
 
-      - name: Commit final public status
-        if: success()
+      - name: Save final public status
+        if: success() && inputs.privacy == 'public'
         run: |
-          git config user.name "cmh-bot"
-          git config user.email "cmh-bot@users.noreply.github.com"
+          git config user.name "cmh-church-bot"
+          git config user.email "cmh-church-bot@users.noreply.github.com"
           git add cmh/kerala_church_state.json
           if ! git diff --cached --quiet; then
             git commit -m "Confirm Kerala Church Stories public release"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            for attempt in 1 2 3 4 5; do
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+              git pull --rebase origin "${GITHUB_REF_NAME}"
+              sleep 5
+            done
+            echo "::error::Final status not pushed. Check cmh/kerala_church_state.json by hand."
+            exit 1
           fi
 
-      - name: Upload production review packet
+      - name: Keep the video for review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kerala-church-story-production-${{ github.run_id }}
+          name: kerala-church-daily-${{ github.run_id }}
           path: |
             work_kerala_church/kerala_church_story_preview.mp4
             work_kerala_church/review_packet.json
