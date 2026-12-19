@@ -27,8 +27,8 @@ import church_photo  # noqa: E402
 
 W, H = 1080, 1920
 SUBSCRIBE_CTA = (
-    "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി "
-    "ക്രിസ്ത്യൻ മെലഡി ഹബ് ചാനൽ സബ്സ്ക്രൈബ് ചെയ്യൂ."
+    "ഇതുപോലെയുള്ള കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കഥകൾക്കായി "
+    "ക്രിസ്ത്യൻ മെലഡി ഹബ് സബ്സ്ക്രൈബ് ചെയ്യൂ."
 )
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
@@ -331,7 +331,6 @@ def subscribe_png(output):
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
 
-    # Main outro panel
     draw.rounded_rectangle(
         (65, 570, W - 65, 1240),
         radius=46,
@@ -340,7 +339,6 @@ def subscribe_png(output):
         width=4,
     )
 
-    # Keep the channel's official English name as the visual brand.
     brand = "Christian Melody Hub"
     brand_font = caption_font(48)
     brand_width = draw.textlength(brand, font=brand_font)
@@ -351,17 +349,14 @@ def subscribe_png(output):
         fill=(255, 220, 151, 255),
     )
 
-    # Malayalam message, split into short lines to avoid wrapping or clipping.
     body_font = caption_font(43)
     lines = [
-        "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ",
-        "കൂടുതൽ കഥകൾക്കായി",
-        "ക്രിസ്ത്യൻ മെലഡി ഹബ് ചാനൽ",
+        "ഇതുപോലെയുള്ള കേരളത്തിലെ",
+        "പൈതൃക ദേവാലയങ്ങളുടെ കഥകൾക്കായി",
+        "ക്രിസ്ത്യൻ മെലഡി ഹബ്",
         "സബ്സ്ക്രൈബ് ചെയ്യൂ",
     ]
-
     y = 805
-    line_gap = 76
     for line in lines:
         width = draw.textlength(line, font=body_font)
         draw.text(
@@ -372,9 +367,8 @@ def subscribe_png(output):
             stroke_width=2,
             stroke_fill=(0, 0, 0, 255),
         )
-        y += line_gap
+        y += 76
 
-    # Subscribe button
     draw.rounded_rectangle(
         (265, 1120, 815, 1220),
         radius=48,
@@ -389,8 +383,8 @@ def subscribe_png(output):
         font=button_font,
         fill="white",
     )
-
     canvas.save(output)
+
 
 
 def make_clip(index, image_path, narration, audio_seconds, output, title=None, location=None, subscribe=False):
