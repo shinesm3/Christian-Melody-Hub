@@ -1,8 +1,11 @@
 name: CMH Kerala Church Stories - Daily Public
 
-# No "schedule:" on purpose (same method as Morning Blessing).
-# cron-job.org calls this workflow at 10:00 AM IST with {"ref":"main","inputs":{"privacy":"public"}}.
+# Main trigger: cron-job.org at 10:00 AM IST with {"ref":"main","inputs":{"privacy":"public"}}.
+# Backup trigger: GitHub's own schedule at 10:00 AM IST (it can be late or skipped).
+# The "guard" job makes sure only ONE church story is published per day, whichever trigger fires first.
 on:
+  schedule:
+    - cron: "30 4 * * *"
   workflow_dispatch:
     inputs:
       privacy:
@@ -22,7 +25,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Skip if a story was already published today (IST)
+        id: check
+        env:
+          WANT_PUBLIC: ${{ github.event_name == 'schedule' || inputs.privacy == 'public' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from datetime import datetime, timezone, timedelta
+          ist = timezone(timedelta(hours=5, minutes=30))
+          today = datetime.now(ist).date()
+          state = json.load(open("cmh/kerala_church_state.json", encoding="utf-8"))
+          done = False
+          for ep in (state.get("episodes") or {}).values():
+              when = ep.get("published_at_utc")
+              if ep.get("visibility") == "public" and when and datetime.fromisoformat(when).astimezone(ist).date() == today:
+                  done = True
+          skip = done and os.environ.get("WANT_PUBLIC") == "true"
+          print("skip=" + ("true" if skip else "false"))
+          PY
+          cat "$GITHUB_OUTPUT" | tail -1
+
   church-story:
+    needs: guard
+    if: needs.guard.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -135,7 +170,7 @@ jobs:
           exit 1
 
       - name: Make the video public
-        if: inputs.privacy == 'public'
+        if: github.event_name == 'schedule' || inputs.privacy == 'public'
         env:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
@@ -144,7 +179,7 @@ jobs:
         run: python -u cmh/kerala_church_publish.py --publish-pending
 
       - name: Save final public status
-        if: success() && inputs.privacy == 'public'
+        if: success() && (github.event_name == 'schedule' || inputs.privacy == 'public')
         run: |
           git config user.name "cmh-church-bot"
           git config user.email "cmh-church-bot@users.noreply.github.com"
