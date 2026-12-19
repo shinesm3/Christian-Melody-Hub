@@ -27,7 +27,101 @@
         "source_page": "https://commons.wikimedia.org/wiki/File:Fort_Kochi_-_St._Francis_Church.jpg",
         "author": "Ingo Mehling (Wikimedia Commons)",
         "license": "Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)"
-      }
+      },
+      "photos": [
+        {
+          "commons": "File:Cochin_St._Francis_Church.jpg"
+        }
+      ]
+    },
+    {
+      "id": "santa-cruz-basilica-fort-kochi",
+      "approved": true,
+      "name": "Santa Cruz Cathedral Basilica",
+      "location": "Fort Kochi, Kochi",
+      "district": "Ernakulam",
+      "tradition": "Latin Catholic",
+      "episode_angle": "From a Portuguese church of 1505 to the Gothic basilica of Fort Kochi",
+      "verified_facts": [
+        "A Portuguese church called Santa Cruz (Holy Cross) was built in Fort Kochi in 1505, after the king of Cochin gave permission for Portuguese churches.",
+        "In 1558 the church was raised to the status of a cathedral.",
+        "When the Dutch took Kochi, St. Francis Church and the Santa Cruz Cathedral were spared.",
+        "The old building was later demolished after Britain took control of Cochin, and a new church was begun in the 1880s.",
+        "The present church is in the Gothic style, and paintings on its ceiling show scenes from the Way of the Cross.",
+        "In 1984 (decree dated 23 August 1984) the church was declared a Minor Basilica.",
+        "It is the cathedral church of the Diocese of Cochin."
+      ],
+      "caution": "Sources differ on the exact year of the demolition and of the new church; use only the wording above. Do not call it the oldest church in India and do not state a consecration date.",
+      "sources": [
+        {
+          "title": "Kerala Tourism - Santa Cruz Basilica, Fort Kochi",
+          "url": "https://www.keralatourism.org/kerala-article/2013/santa-cruz-basilica-fort-kochi/421"
+        },
+        {
+          "title": "GCatholic - Santa Cruz Cathedral Basilica",
+          "url": "https://gcatholic.org/churches/asia/1178.htm"
+        },
+        {
+          "title": "Wikipedia - Santa Cruz Cathedral Basilica, Kochi",
+          "url": "https://en.wikipedia.org/wiki/Santa_Cruz_Cathedral_Basilica,_Kochi"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Santa Cruz Basilica.jpg"
+        },
+        {
+          "commons": "File:Santa Cruz Cathedral Basilica at Fort Kochi.JPG"
+        },
+        {
+          "commons": "File:Santa Cruz Basilica Kochi.jpg"
+        },
+        {
+          "commons": "File:Santa Cruz Cathedral 09.jpg"
+        },
+        {
+          "commons": "File:Kathedralbasilika Santa Cruz 2018-04-04a.jpg"
+        }
+      ]
+    },
+    {
+      "id": "st-andrews-basilica-arthunkal",
+      "approved": true,
+      "name": "St. Andrew's Basilica (St. Sebastian's Shrine)",
+      "location": "Arthunkal, near Cherthala",
+      "district": "Alappuzha",
+      "tradition": "Latin Catholic",
+      "episode_angle": "A fishing-village church whose St. Sebastian feast draws pilgrims of many faiths",
+      "verified_facts": [
+        "The church at Arthunkal was built by Portuguese missionaries in the 16th century; Jesuit missionary work there is dated from 1530.",
+        "In 1581 the King of Cochin gave permission to build a wooden church, which was consecrated in the name of St. Andrew the Apostle on 30 November 1581.",
+        "Fr. Giacomo Fenicio, a Jesuit, served in Arthunkal for about 33 years in two terms and is called the Apostle of Arthunkal.",
+        "According to the basilica's own history, Fr. Fenicio obtained permission in 1602 to rebuild the wooden church in stone.",
+        "In 1647 a statue of St. Sebastian was brought from Italy and placed in the church.",
+        "The annual feast of St. Sebastian is held from 10 to 27 January each year.",
+        "Devotees of other faiths, including Hindu pilgrims returning from Sabarimala, also visit the church.",
+        "On 9 July 2010 the church was raised to a Basilica, the first in the Diocese of Alleppey."
+      ],
+      "caution": "Kerala Tourism gives 1597 for the stone rebuilding while the basilica's own history says 1602; use only the basilica's wording or say 'early 17th century'. Say 'devotees believe' for any healing or miracle stories. Do not mention any political dispute about the site.",
+      "sources": [
+        {
+          "title": "St. Andrew's Basilica Arthunkal - Basilica History",
+          "url": "https://arthunkalbasilica.com/about-basilica-history.php"
+        },
+        {
+          "title": "KCBC - St. Andrew's Basilica Arthunkal",
+          "url": "https://kcbc.co.in/KCBC/Pilgrims/3"
+        },
+        {
+          "title": "Kerala Tourism - Arthunkal Perunnal",
+          "url": "https://keralatourism.org/event/arthunkal-perunnal/26"
+        },
+        {
+          "title": "Wikipedia - St. Andrew's Basilica, Arthunkal",
+          "url": "https://en.wikipedia.org/wiki/St._Andrew%27s_Basilica,_Arthunkal"
+        }
+      ],
+      "photos": []
     }
   ]
 }
