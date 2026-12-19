@@ -26,7 +26,10 @@ import quiz_short as quiz  # noqa: E402
 import church_photo  # noqa: E402
 
 W, H = 1080, 1920
-SUBSCRIBE_CTA = "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി ചാനൽ Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
+SUBSCRIBE_CTA = (
+    "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി "
+    "ക്രിസ്ത്യൻ മെലഡി ഹബ് ചാനൽ സബ്സ്ക്രൈബ് ചെയ്യൂ."
+)
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
@@ -327,22 +330,66 @@ def header_png(title, location, output):
 def subscribe_png(output):
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle((80, 605, W - 80, 1160), radius=46,
-                           fill=(5, 22, 42, 232), outline=(244, 194, 103, 245), width=4)
-    brand_font, body_font, button_font = caption_font(42), caption_font(46), caption_font(34)
+
+    # Main outro panel
+    draw.rounded_rectangle(
+        (65, 570, W - 65, 1240),
+        radius=46,
+        fill=(5, 22, 42, 238),
+        outline=(244, 194, 103, 245),
+        width=4,
+    )
+
+    # Keep the channel's official English name as the visual brand.
     brand = "Christian Melody Hub"
-    width = draw.textlength(brand, font=brand_font)
-    draw.text(((W - width) / 2, 685), brand, font=brand_font, fill=(255, 220, 151, 255))
-    lines = wrap_text(draw, "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി", body_font, W - 220)
-    y = 800
+    brand_font = caption_font(48)
+    brand_width = draw.textlength(brand, font=brand_font)
+    draw.text(
+        ((W - brand_width) / 2, 680),
+        brand,
+        font=brand_font,
+        fill=(255, 220, 151, 255),
+    )
+
+    # Malayalam message, split into short lines to avoid wrapping or clipping.
+    body_font = caption_font(43)
+    lines = [
+        "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ",
+        "കൂടുതൽ കഥകൾക്കായി",
+        "ക്രിസ്ത്യൻ മെലഡി ഹബ് ചാനൽ",
+        "സബ്സ്ക്രൈബ് ചെയ്യൂ",
+    ]
+
+    y = 805
+    line_gap = 76
     for line in lines:
         width = draw.textlength(line, font=body_font)
-        draw.text(((W - width) / 2, y), line, font=body_font, fill="white")
-        y += 64
-    draw.rounded_rectangle((265, 980, 815, 1090), radius=52, fill=(190, 38, 48, 255))
+        draw.text(
+            ((W - width) / 2, y),
+            line,
+            font=body_font,
+            fill="white",
+            stroke_width=2,
+            stroke_fill=(0, 0, 0, 255),
+        )
+        y += line_gap
+
+    # Subscribe button
+    draw.rounded_rectangle(
+        (265, 1120, 815, 1220),
+        radius=48,
+        fill=(190, 38, 48, 255),
+    )
     button = "SUBSCRIBE"
-    width = draw.textlength(button, font=button_font)
-    draw.text(((W - width) / 2, 1012), button, font=button_font, fill="white")
+    button_font = caption_font(36)
+    button_width = draw.textlength(button, font=button_font)
+    draw.text(
+        ((W - button_width) / 2, 1148),
+        button,
+        font=button_font,
+        fill="white",
+    )
+
     canvas.save(output)
 
 
