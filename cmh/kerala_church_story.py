@@ -23,9 +23,11 @@ STATE = OUT / "series_state.json"
 
 sys.path.insert(0, str(HERE))
 import quiz_short as quiz  # noqa: E402
+import church_photo  # noqa: E402
+import church_outro  # noqa: E402
 
 W, H = 1080, 1920
-SUBSCRIBE_CTA = "ഇത്തരം പൈതൃക കഥകൾക്കായി Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
+SUBSCRIBE_CTA = church_outro.OUTRO_SPOKEN
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
@@ -78,7 +80,7 @@ Editorial caution: {church['caution']}
 Source links for the description and review packet:
 {sources}
 
-Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited Kerala Tourism records. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
+Write natural, detailed spoken Malayalam in Malayalam script, aiming for approximately 65-220 whitespace-separated words total. Use the verified dates, location, historic changes, and architectural or festival details in a clear chronological story. Attribute dates and traditions to the named sources and never invent unlisted facts. Tell a compact story with a strong first-line hook, chronological flow, and a gentle closing thought. Make clear the dates are according to the cited sources. Do not preach at other faiths, sensationalize colonial history, or invent a witness's perspective.
 Return JSON only with keys: title_ml (maximum 60 Malayalam characters), scenes (exactly 4 objects, each with narration_ml in Malayalam script), hashtags (3-5 short tags). Do not return a separate full narration field and do not include the subscribe sentence; Python will append the required outro.
 Do not invent or describe replacement church pictures. The video will show the actual church photograph supplied for this church ID throughout.
 """
@@ -323,28 +325,6 @@ def header_png(title, location, output):
     canvas.save(output)
 
 
-def subscribe_png(output):
-    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle((80, 605, W - 80, 1160), radius=46,
-                           fill=(5, 22, 42, 232), outline=(244, 194, 103, 245), width=4)
-    brand_font, body_font, button_font = caption_font(42), caption_font(46), caption_font(34)
-    brand = "Christian Melody Hub"
-    width = draw.textlength(brand, font=brand_font)
-    draw.text(((W - width) / 2, 685), brand, font=brand_font, fill=(255, 220, 151, 255))
-    lines = wrap_text(draw, "ഇത്തരം പൈതൃക കഥകൾക്കായി", body_font, W - 220)
-    y = 800
-    for line in lines:
-        width = draw.textlength(line, font=body_font)
-        draw.text(((W - width) / 2, y), line, font=body_font, fill="white")
-        y += 64
-    draw.rounded_rectangle((265, 980, 815, 1090), radius=52, fill=(190, 38, 48, 255))
-    button = "SUBSCRIBE"
-    width = draw.textlength(button, font=button_font)
-    draw.text(((W - width) / 2, 1012), button, font=button_font, fill="white")
-    canvas.save(output)
-
-
 def make_clip(index, image_path, narration, audio_seconds, output, title=None, location=None, subscribe=False):
     duration = audio_seconds + 0.8
     words = narration.split()
@@ -368,10 +348,10 @@ def make_clip(index, image_path, narration, audio_seconds, output, title=None, l
         overlays.append((0.0, min(5.0, duration - 0.2), png))
     if subscribe:
         png = OUT / f"subscribe_{index:02d}.png"
-        subscribe_png(png)
+        church_outro.outro_card_png(png)
         overlays.append((max(0.0, duration - 4.8), duration - 0.2, png))
     frames = int(duration * 25)
-    zoom = "z='min(zoom+0.00045,1.12)'" if index % 2 == 0 else "z='if(eq(on,1),1.12,max(zoom-0.00045,1.0))'"
+    zoom = "z='min(zoom+0.0003,1.05)'" if index % 2 == 0 else "z='if(eq(on,1),1.05,max(zoom-0.0003,1.0))'"
     filter_graph = (f"[0:v]scale=2400:4267:force_original_aspect_ratio=increase,crop=2400:4267,"
                     f"zoompan={zoom}:d={frames}:x='iw/2-(iw/zoom/2)':"
                     f"y='ih/2-(ih/zoom/2)':s={W}x{H}:fps=25,setsar=1[v0]")
@@ -395,14 +375,14 @@ def render_preview(church_id=None):
     print(f"Preparing preview: {church['name']} | {church['district']}", flush=True)
     global _CURRENT_CHURCH
     _CURRENT_CHURCH = church
-    photo_path = OUT / "verified_church_photo.jpg"
-    image_credit = fetch_church_photo(church, photo_path)
+    photos = church_photo.resolve_photos(church)
     story = generate(church)
     voice = quiz.Voice()  # Keep the existing IndicF5 reference voice.
 
-    images, audios = [], []
+    images, audios, image_credits = [], [], []
     for index, scene in enumerate(story["scenes"], start=1):
-        image_path = photo_path
+        image_path = OUT / f"church_scene_{index:02d}.png"
+        image_credits.append(church_photo.make_scene(church, index, image_path, photos=photos, credit_font=caption_font(30)))
         audio_path = OUT / f"narration_{index:02d}.wav"
         seconds = voice.speak(scene["narration_ml"], audio_path)
         images.append(image_path)
@@ -471,7 +451,7 @@ def render_preview(church_id=None):
         "narration_ml": story["narration_ml"],
         "subscribe_outro_ml": SUBSCRIBE_CTA,
         "sources": church["sources"],
-        "church_image": image_credit,
+        "church_photos": image_credits,
         "editorial_caution": church["caution"],
         "duration_seconds": round(total_seconds, 2),
         "frame": "1080x1920",

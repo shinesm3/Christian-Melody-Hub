@@ -110,7 +110,11 @@ def stage_one(yt, bank, state):
     report = read_json(REPORT, {})
     if report.get("church_id") != church["id"]:
         raise RuntimeError("Review packet church ID does not match selected church.")
-    title = f"{report['title_ml']} | {church['name']} #Shorts"
+    import re
+    story_title = " ".join(str(report.get("title_ml", "")).split())
+    if not re.fullmatch(r"[\u0d00-\u0d7fA-Za-z0-9\s.,:;!?\-\u2013'\"()|/&]+", story_title) or not re.search(r"[\u0d00-\u0d7f]", story_title):
+        story_title = church["name"]
+    title = f"{story_title} | {church['name']} #Shorts"
     title = title[:100]
     body = {
         "snippet": {"title": title, "description": make_description(church, report),
@@ -141,7 +145,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage-next", action="store_true")
     parser.add_argument("--publish-pending", action="store_true")
+    parser.add_argument("--next-id", action="store_true", help="print the next unused church id and exit (no YouTube login)")
     args = parser.parse_args()
+    if args.next_id:
+        st = read_json(STATE, {"uploaded_church_ids": []})
+        if st.get("pending_public"):
+            print(st["pending_public"]["church_id"])
+        else:
+            print(select_next(read_json(BANK, {}), st)["id"])
+        return
     if args.stage_next == args.publish_pending:
         parser.error("Choose exactly one of --stage-next or --publish-pending.")
     state = read_json(STATE, {"uploaded_church_ids": [], "episodes": {}, "pending_public": None})
@@ -151,10 +163,9 @@ def main():
             print("No pending video to publish.", flush=True)
         return
     if state.get("pending_public"):
-        raise RuntimeError(
-            "An unlisted episode is already pending. Finalize it explicitly with --publish-pending "
-            "before staging another episode."
-        )
+        publish_pending(yt, state)
+        print("Existing staged episode published; no second episode created in this run.", flush=True)
+        return
     bank = read_json(BANK, {})
     stage_one(yt, bank, state)
 
