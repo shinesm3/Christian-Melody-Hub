@@ -26,7 +26,7 @@ import quiz_short as quiz  # noqa: E402
 import church_photo  # noqa: E402
 
 W, H = 1080, 1920
-SUBSCRIBE_CTA = "ഇത്തരം പൈതൃക കഥകൾക്കായി Christian Melody Hub സബ്സ്ക്രൈബ് ചെയ്യൂ."
+SUBSCRIBE_CTA = "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി ചാനൽ സബ്സ്ക്രൈബ് ചെയ്യൂ."
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
@@ -333,7 +333,7 @@ def subscribe_png(output):
     brand = "Christian Melody Hub"
     width = draw.textlength(brand, font=brand_font)
     draw.text(((W - width) / 2, 685), brand, font=brand_font, fill=(255, 220, 151, 255))
-    lines = wrap_text(draw, "ഇത്തരം പൈതൃക കഥകൾക്കായി", body_font, W - 220)
+    lines = wrap_text(draw, "കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കൂടുതൽ കഥകൾക്കായി", body_font, W - 220)
     y = 800
     for line in lines:
         width = draw.textlength(line, font=body_font)
