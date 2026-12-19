@@ -24,12 +24,10 @@ STATE = OUT / "series_state.json"
 sys.path.insert(0, str(HERE))
 import quiz_short as quiz  # noqa: E402
 import church_photo  # noqa: E402
+import church_outro  # noqa: E402
 
 W, H = 1080, 1920
-SUBSCRIBE_CTA = (
-    "ഇതുപോലെയുള്ള കേരളത്തിലെ പൈതൃക ദേവാലയങ്ങളുടെ കഥകൾക്കായി "
-    "ക്രിസ്ത്യൻ മെലഡി ഹബ് സബ്സ്ക്രൈബ് ചെയ്യൂ."
-)
+SUBSCRIBE_CTA = church_outro.OUTRO_SPOKEN
 STYLE = (
     "premium hand-painted historical animation, Kerala coastal heritage, cinematic watercolor and 2D animation, "
     "warm natural daylight, richly detailed period-appropriate setting, cohesive character design, "
@@ -327,66 +325,6 @@ def header_png(title, location, output):
     canvas.save(output)
 
 
-def subscribe_png(output):
-    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
-
-    draw.rounded_rectangle(
-        (65, 570, W - 65, 1240),
-        radius=46,
-        fill=(5, 22, 42, 238),
-        outline=(244, 194, 103, 245),
-        width=4,
-    )
-
-    brand = "Christian Melody Hub"
-    brand_font = caption_font(48)
-    brand_width = draw.textlength(brand, font=brand_font)
-    draw.text(
-        ((W - brand_width) / 2, 680),
-        brand,
-        font=brand_font,
-        fill=(255, 220, 151, 255),
-    )
-
-    body_font = caption_font(43)
-    lines = [
-        "ഇതുപോലെയുള്ള കേരളത്തിലെ",
-        "പൈതൃക ദേവാലയങ്ങളുടെ കഥകൾക്കായി",
-        "ക്രിസ്ത്യൻ മെലഡി ഹബ്",
-        "സബ്സ്ക്രൈബ് ചെയ്യൂ",
-    ]
-    y = 805
-    for line in lines:
-        width = draw.textlength(line, font=body_font)
-        draw.text(
-            ((W - width) / 2, y),
-            line,
-            font=body_font,
-            fill="white",
-            stroke_width=2,
-            stroke_fill=(0, 0, 0, 255),
-        )
-        y += 76
-
-    draw.rounded_rectangle(
-        (265, 1120, 815, 1220),
-        radius=48,
-        fill=(190, 38, 48, 255),
-    )
-    button = "SUBSCRIBE"
-    button_font = caption_font(36)
-    button_width = draw.textlength(button, font=button_font)
-    draw.text(
-        ((W - button_width) / 2, 1148),
-        button,
-        font=button_font,
-        fill="white",
-    )
-    canvas.save(output)
-
-
-
 def make_clip(index, image_path, narration, audio_seconds, output, title=None, location=None, subscribe=False):
     duration = audio_seconds + 0.8
     words = narration.split()
@@ -410,7 +348,7 @@ def make_clip(index, image_path, narration, audio_seconds, output, title=None, l
         overlays.append((0.0, min(5.0, duration - 0.2), png))
     if subscribe:
         png = OUT / f"subscribe_{index:02d}.png"
-        subscribe_png(png)
+        church_outro.outro_card_png(png)
         overlays.append((max(0.0, duration - 4.8), duration - 0.2, png))
     frames = int(duration * 25)
     zoom = "z='min(zoom+0.0003,1.05)'" if index % 2 == 0 else "z='if(eq(on,1),1.05,max(zoom-0.0003,1.0))'"
