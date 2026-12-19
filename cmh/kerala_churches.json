@@ -122,6 +122,253 @@
         }
       ],
       "photos": []
+    },
+    {
+      "id": "all-saints-church",
+      "approved": true,
+      "auto": true,
+      "name": "All Saints Church",
+      "location": "Kerala",
+      "district": "Kerala",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of All Saints Church",
+      "verified_facts": [
+        "Vithura, also known as the Hill City Of Thiruvananthapuram, is located 36 km from Thiruvananthapuram capital of the Kerala state in India.",
+        "Vithura is the culmination of the crossroads to many tourist, cultural, and religious centres.",
+        "Surrounded by the Western Ghats (Sahyadris), Vithura is a tourist spot.",
+        "The village has a good climate year-round.",
+        "The Indian Institute of Science Education and Research, Thiruvananthapuram campus is situated here.",
+        "Demography Vithura is a town located in Nedumangad Taluk of Thiruvananthapuram district, Kerala with total 5164 families residing.",
+        "Population of Vithura counts 18437 persons of which 8680 are males while 9757 are females as per Population Census 2011.",
+        "Vithura village has lower literacy rate compared to Kerala.",
+        "In 2011, literacy rate of Vithura village was 88.64% compared to 94.00% of Kerala.",
+        "Here, male literacy stands at 92.18% while female literacy rate was 85.54%."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - All Saints Church, Vithura",
+          "url": "https://en.wikipedia.org/wiki/All_Saints_Church,_Vithura"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Vithura.jpg"
+        }
+      ]
+    },
+    {
+      "id": "basilica-of-our-lady-of-snows",
+      "approved": true,
+      "auto": true,
+      "name": "Basilica of Our Lady of Snows",
+      "location": "Ernakulam",
+      "district": "Ernakulam",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Basilica of Our Lady of Snows",
+      "verified_facts": [
+        "The Basilica of Our Lady of Snows, Pallippuram, Ernakulam, Kerala, is a minor basilica.",
+        "The basilica decree was issued on 27 August 2012.",
+        "The raising of the Pallippuram church was officially announced at the conclusion of the silver jubilee celebrations of the diocese on 7 October.",
+        "This Port was also called Muchiri because the River Periyar's branches out into three (In [Malayalam] these three branches were called Muchiri or three broken lips) before it joins the Arabian Sea.",
+        "This was one of the oldest and busiest port on the West Coast of India known to the world by more than twenty different names.",
+        "In the biggest ever flood known in the history of Kerala, this Port was washed off in 1341 AD and a new Island known as Vypin was formed near Kochi or Cochin in the Vembanad Lake.",
+        "People from various places migrated to the new island.",
+        "The Portuguese built a fort at Pallipuram as a watchtower in 1503.",
+        "It is the oldest existing European fort in India.",
+        "At the same time, the Portuguese built a church for the believers of the surrounding area and dedicated it to Our Lady."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Basilica of Our Lady of Snows, Pallippuram",
+          "url": "https://en.wikipedia.org/wiki/Basilica_of_Our_Lady_of_Snows,_Pallippuram"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Basilica of Our Lady of Snows church at Pallippuram in Kerala 15.jpg"
+        },
+        {
+          "commons": "File:Basilica of Our Lady of Snows church at Pallippuram in Kerala 28.jpg"
+        },
+        {
+          "commons": "File:Graveyard of Basilica of Our Lady of Snows church at Pallippuram, Kerala 06.jpg"
+        }
+      ]
+    },
+    {
+      "id": "church-of-our-lady-of-hope",
+      "approved": true,
+      "auto": true,
+      "name": "Church of Our Lady of Hope",
+      "location": "Kerala",
+      "district": "Kerala",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Church of Our Lady of Hope",
+      "verified_facts": [
+        "It is located at Fort Vypin in the island of Vypeen, the point where the Vembanad Lake merges with the Arabian Sea, with Fort Cochin on the other side.",
+        "The church, with an area of 10 km2 (3.9 sq mi), occupies the southern end of Vypeen Island.",
+        "Ministering to Latin Catholics of Malabar, its liturgies are according to the Roman Rite of the Catholic Church.",
+        "The patron of the church is Our Lady of Hope a form in which Virgin mary is venerated as the patron of fishermen and navigators.",
+        "It is one of the oldest churches in Kochi, built by the Portuguese in 1605 A.D.",
+        "Ecce Homo: The six-foot-tall statue of Ecce Homo (translated roughly as \"Behold the Man\"), carved on a single piece of rosewood, is a relic that has been preserved in the church for more than 400 years.",
+        "It is a bruised and beaten embodiment of Jesus Christ, wrapped in a velvet cloak and venerated on the fourth Sunday of Lent.",
+        "It was given to the church by the captain of a passing Portuguese vessel on its way to Macau.",
+        "Brief history Built by Portuguese missionaries and consecrated in 1605 by Bishop Dom Andrea de Santa Maria.",
+        "The building features Portuguese architectural influence."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Church of Our Lady of Hope",
+          "url": "https://en.wikipedia.org/wiki/Church_of_Our_Lady_of_Hope"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Lady of Hope Church campus in Vypin island, Kochi 14.jpg"
+        }
+      ]
+    },
+    {
+      "id": "church-of-saint-francis",
+      "approved": true,
+      "auto": true,
+      "name": "Church of Saint Francis",
+      "location": "Kochi",
+      "district": "Kochi",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Church of Saint Francis",
+      "verified_facts": [
+        "Saint Francis Church, in Fort Kochi, Kochi, originally built in 1503, is one of the oldest European churches in India and has historical significance as a witness to the European colonial ambitions in the subcontinent.",
+        "The Portuguese explorer Vasco da Gama died in Kochi in 1524 when he was on his third visit to India.",
+        "His body was originally buried in this church, but after fourteen years his remains were relocated to Lisbon and is now interred at Jerónimos Monastery.",
+        "History Vasco da Gama, who discovered the sea route from Europe to India, landed at Kappad near Kozhikode in 1498.",
+        "He was followed by Pedro Álvares Cabral and Afonso de Albuquerque.",
+        "They built Fort Emmanuel at the Fort Kochi Beach with permission from the Raja of Cochin.",
+        "Within the fort, they built a church with a wooden structure, which was dedicated to St.",
+        "The neighbourhood is now known as Fort Kochi.",
+        "Francisco de Almeida, the Portuguese viceroy, was allowed, in 1506, by the Raja of Cochin to reconstruct wooden buildings in stone and masonry.",
+        "The Portuguese explorer Vasco da Gama died in Kochi in 1524 on his third visit to India."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Church of Saint Francis, Kochi",
+          "url": "https://en.wikipedia.org/wiki/Church_of_Saint_Francis,_Kochi"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:St Francis Church, Cochin.jpg"
+        }
+      ]
+    },
+    {
+      "id": "infant-jesus-cathedral",
+      "approved": true,
+      "auto": true,
+      "name": "Infant Jesus Cathedral",
+      "location": "Kerala",
+      "district": "Kerala",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Infant Jesus Cathedral",
+      "verified_facts": [
+        "It is now the cathedral i.e the Seat of the Bishop of Roman Catholic Diocese of Quilon, the ancient and first catholic diocese of India.",
+        "The Church remains as a memento of the Portuguese rule of old Quilon city.",
+        "History The history of Infant Jesus Cathedral dates back to 1503 when Tangasseri came under the control of the Portuguese.",
+        "The Portuguese who came to Quilon in 1503 led by Afonso de Albuquerque made Tangasseri a well fortified city by building a fort, which was called Fortaleza da São Tomé (known as St.",
+        "Saint Francis Xavier established a church, a college(São Salvador College), a printing press(São Salvador seminary Press), and a religious study centre at Tangasseri during his visits in 1544 and 1549.",
+        "In 1614, the Portuguese established the Infant Jesus church in its present location.",
+        "Later in 1661, Dutch gained control of Tangasseri and started deteriorating churches and other structures built by Portuguese.",
+        "But in 1789, the Carmelites missionaries, who have arrived at Quilon renovated this church and named it the Bom Jesu Church.",
+        "In 1838 when Malabar Vicariate was erected with Verapoly as headquarters, Quilon was joined to it.",
+        "Tangasseri retained its pivotal position in ecclesiastical parlance and became the base for Carmelite expeditions."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Infant Jesus Cathedral",
+          "url": "https://en.wikipedia.org/wiki/Infant_Jesus_Cathedral"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Kollam Infant Jesus KathedraleJS.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mar-sabor-and-mar-afroth-church",
+      "approved": true,
+      "auto": true,
+      "name": "Mar Sabor and Mar Afroth Church",
+      "location": "Kerala",
+      "district": "Kerala",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Mar Sabor and Mar Afroth Church",
+      "verified_facts": [
+        "Mar Sabor and Mar Afroth Church, Akaparambu is one of the ancient churches in Kerala.",
+        "In ancient records the church is referred to as the Akaparambu Valiyapally.",
+        "History The church is famous for the beautiful ancient mural paintings.",
+        "The Bishop Mar Gregorios Vayaliparambil (1899–1966) belonged to this parish church.",
+        "For long time the church at Ankamaly and the Mor Sabor and Mor Afroth chapel at Akaparambu were a united parish and was administered by one council.",
+        "Mar Sabor & Mar Afroth Mar Sabor and Mar Afroth were two holy men who came to Kollam to preach the Gospel with a group of Syriac Christian immigrants led by a merchant named Marwan Sapir Iso.",
+        "The Venad ruler Ayyan Adigal Thiruvadigal gave in 849 AD, Marwan Sapir Iso and his community who settled down at Kollam in the present day Thevally area a set of copper plates with privileges and a village inhabited by lower castes, as it was the custom in those days to entertain foreign merchants.",
+        "Marwan Sapir Iso and his community who came to Kollam settled in the village given by the Rajah, started the Kollavarsham or the Nasrani Era in 825 AD.",
+        "This community were to be known as Nazaranies, and this community grew into a major Syrian Christian community in Kerala from Kollam to Kunnamkulam area.",
+        "Mar Sabore and Mar Aphroth went around this belt converting people to syriac christianity and also establishing churches.They were brought up by these monks in the tradition of Antiochene faith."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Mar Sabor and Mar Afroth Church, Akaparambu",
+          "url": "https://en.wikipedia.org/wiki/Mar_Sabor_and_Mar_Afroth_Church,_Akaparambu"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Marsaborafroth.jpg"
+        }
+      ]
+    },
+    {
+      "id": "mary-queen-church",
+      "approved": true,
+      "auto": true,
+      "name": "Mary Queen Church",
+      "location": "Kerala",
+      "district": "Kerala",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Mary Queen Church",
+      "verified_facts": [
+        "Mary Queen Church, popularly known as Thoppil Palli, is a parish church coming under the Syro-Malabar Catholic Major Archeparchy of Ernakulam-Angamaly.",
+        "It is situated along Thrikkakkara - Kakkanad road, at Thoppil, in Ernakulam district of the south Indian state of Kerala.",
+        "Overview The origin of Mary Queen Church was from a small community prayer hall, built in 1951 at Thoppil junction, a small hamlet off Thrikkakkara, in Ernakulam district.",
+        "It took another ten years to build a chapel there which was consecrated in 1961.",
+        "The chapel functioned under the jurisdiction of St.",
+        "George's Forane Church, Edapally and had service only on Sundays.",
+        "The chapel was later replaced by a new larger church which was consecrated on 2 September 1972 by Joseph Parecattil, the then cardinal of Ernakulam Archdiocese.",
+        "In 2002, the church became an independent parish under the Syro-Malabar Catholic Major Archeparchy of Ernakulam-Angamaly.",
+        "The church soon became inadequate for the growing number of parishioners and in 2011, the church committee, under the leadership of the vicar, Antony Eravimangalam, decided to build a new church complex comprising a new church, rectory and a parish hall.",
+        "The initial attempt was to construct the parish hall and rectory, which was duly completed in 2015."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Mary Queen Church, Thoppil",
+          "url": "https://en.wikipedia.org/wiki/Mary_Queen_Church,_Thoppil"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Mary Queen Church Grotto.jpg"
+        },
+        {
+          "commons": "File:Mary Queen Church profile view.jpeg"
+        }
+      ]
     }
   ]
 }
