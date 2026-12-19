@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Upload and publish the next unused church story (otherwise preview only)"
+        description: "Upload and publish the next unused church story (false = skip publishing)"
         required: true
         type: boolean
         default: false
