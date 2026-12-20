@@ -10,6 +10,7 @@ PLAYLIST_FOR = {
     "blessing": "Morning Blessing",
     "prayer": "Night Prayer",
     "mystery": "Bible Quiz Stories",
+    "christmas": "Christmas",
 }
 
 
