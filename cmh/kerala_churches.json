@@ -373,6 +373,43 @@
           "commons": "File:Mary Queen Church profile view.jpeg"
         }
       ]
+    },
+    {
+      "id": "port-kollam-church",
+      "approved": true,
+      "auto": true,
+      "name": "Port Kollam Church",
+      "location": "Kollam",
+      "district": "Kollam",
+      "tradition": "Kerala Christian heritage",
+      "episode_angle": "The history of Port Kollam Church",
+      "verified_facts": [
+        "Our Lady of Purification Church also known as the Port Kollam Church is a historic Roman Catholic church near Kollam Port in Kollam district of Kerala.",
+        "The church follows Latin Rite and is in the Roman Catholic Diocese of Quilon.",
+        "For people who were baptized by Thomas to worship, a church was built in Kollam between CE 52 and 78.",
+        "However, Violent sea erosion destroyed this church.",
+        "The believers built a second church for worship with the King of Kollam's approval, but it was also destroyed by sea erosion.",
+        "The ruins of the second church are still visible in the sea during low tides.",
+        "The name \"Pallikallu\" given to it by the local fishermen literally translates as \"the stone of the great church\".",
+        "A group of local divers retrieved a rock from the submerged church ruins in February 2021, and it was then installed in the church as a symbol of the community's unwavering faith.",
+        "The Pope John XXII designated Kollam (Quilon) as the first diocese in India in 1329 and there was a church called Kollam church before the arrival of the Portuguese in the sixteenth century.",
+        "Later, the Portuguese constructed a number of additional churches in the area, leading to the renaming of Kollam Church as \"Port Kollam Church\"."
+      ],
+      "caution": "Collected automatically from Wikipedia. Use only the facts listed above; do not add dates, legends, miracles, quotations or details that are not listed, and do not call it the oldest or biggest church.",
+      "sources": [
+        {
+          "title": "Wikipedia - Port Kollam Church",
+          "url": "https://en.wikipedia.org/wiki/Port_Kollam_Church"
+        }
+      ],
+      "photos": [
+        {
+          "commons": "File:Kollamportchurch1.jpg"
+        },
+        {
+          "commons": "File:HolyAltarofKollamportchurch2.jpg"
+        }
+      ]
     }
   ]
 }
