@@ -85,28 +85,36 @@ jobs:
           ALLOW_SHAREALIKE: ${{ vars.ALLOW_SHAREALIKE || '0' }}
         run: python -u cmh/church_catalogue_refill.py --min-unused 5 --add 10
 
-      - name: Pick next unused church
+      - name: Pick next church and fetch its exact photos (skips churches without a usable licensed photo)
         id: pick
-        run: |
-          ID=$(python cmh/kerala_church_publish.py --next-id) || { echo "::error::No unused church with a licensed photo is left, even after the automatic refill."; exit 3; }
-          echo "Next church: $ID"
-          echo "church_id=$ID" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch the exact church photos automatically (4 tries)
         env:
-          CHURCH_ID: ${{ steps.pick.outputs.church_id }}
           ALLOW_SHAREALIKE: ${{ vars.ALLOW_SHAREALIKE || '0' }}
           CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
         run: |
-          for attempt in 1 2 3 4; do
-            if python cmh/fetch_church_photos.py "$CHURCH_ID"; then
+          for pick in 1 2 3 4 5 6; do
+            ID=$(python cmh/kerala_church_publish.py --next-id) || { echo "::error::No unused church with a licensed photo is left, even after the automatic refill."; exit 3; }
+            echo "Next church: $ID"
+            rc=1
+            for attempt in 1 2 3 4; do
+              rc=0
+              python cmh/fetch_church_photos.py "$ID" || rc=$?
+              if [ "$rc" -ne 1 ]; then break; fi
+              echo "Photo fetch attempt $attempt failed; waiting 120 seconds."
+              if [ "$attempt" -lt 4 ]; then sleep 120; fi
+            done
+            if [ "$rc" -eq 0 ]; then
+              echo "church_id=$ID" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "Photo fetch attempt $attempt failed; waiting 120 seconds."
-            if [ "$attempt" -lt 4 ]; then sleep 120; fi
+            if [ "$rc" -eq 2 ]; then
+              echo "::warning::$ID has no usable licensed photo and is now blocked; trying the next church."
+              continue
+            fi
+            echo "::error::Could not fetch photos for $ID (Wikimedia refused). Nothing was uploaded."
+            exit 1
           done
-          echo "::error::No licensed photo could be fetched for $CHURCH_ID. Nothing was uploaded."
-          exit 1
+          echo "::error::Six churches in a row had no usable photo."
+          exit 3
 
       - name: Install FFmpeg and Malayalam fonts
         run: |
