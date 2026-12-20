@@ -43,7 +43,7 @@ def add_to_playlist(video_id, series, yt=None):
             print(f"::warning::No playlist with '{name}' in its title; video not added.", flush=True)
             return False
         yt.playlistItems().insert(part="snippet", body={"snippet": {
-            "playlistId": playlist_id, "position": 0,
+            "playlistId": playlist_id,
             "resourceId": {"kind": "youtube#video", "videoId": video_id}}}).execute()
         print(f"Added https://youtu.be/{video_id} to playlist '{name}'.", flush=True)
         return True
