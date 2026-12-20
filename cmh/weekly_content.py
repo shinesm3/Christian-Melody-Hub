@@ -263,9 +263,19 @@ class Voice:
         print("IndicF5 ready; inference steps:",NFE,flush=True)
     def speak(self,text,out):
         import numpy as np, soundfile as sf
-        audio=self.model(text,ref_audio_path=str(self.ref),ref_text=self.ref_text)
-        if getattr(audio,"dtype",None)==np.int16: audio=audio.astype(np.float32)/32768.0
-        sf.write(str(out),np.asarray(audio,dtype=np.float32).flatten(),24000)
+        # Speak sentence by sentence so long scripts are never cut short, then join with short pauses.
+        parts=[x.strip() for x in re.split(r"(?<=[.!?।])\s+", text.strip()) if x.strip()]
+        pieces=[]; buf=""
+        for x in parts:
+            if buf and len(buf)+len(x) > 140: pieces.append(buf); buf=x
+            else: buf=(buf+" "+x).strip()
+        if buf: pieces.append(buf)
+        gap=np.zeros(int(24000*0.25),dtype=np.float32); audio_all=[]
+        for piece in pieces:
+            audio=self.model(piece,ref_audio_path=str(self.ref),ref_text=self.ref_text)
+            if getattr(audio,"dtype",None)==np.int16: audio=audio.astype(np.float32)/32768.0
+            audio_all += [np.asarray(audio,dtype=np.float32).flatten(), gap]
+        sf.write(str(out),np.concatenate(audio_all[:-1]) if audio_all else gap,24000)
         d=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",str(out)]))
         if not 3 < d < 100: raise RuntimeError(f"Unexpected cloned voice duration: {d}")
         return d
