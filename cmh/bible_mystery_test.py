@@ -356,6 +356,11 @@ def main():
         thumbnail=WORK / "thumbnail.jpg",
     )
     report["youtube_video_id"] = video_id
+    try:
+        import playlist_helper
+        playlist_helper.add_to_playlist(video_id, "mystery")
+    except Exception as exc:
+        print("Playlist step skipped:", exc, flush=True)
     report["youtube_url"] = f"https://youtu.be/{video_id}"
     report["youtube_privacy"] = privacy
     # Save topic history only after the YouTube upload succeeds.
