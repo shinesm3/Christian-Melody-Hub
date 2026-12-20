@@ -223,11 +223,17 @@ def thumbnail(img_path, title_ml, out):
     im = Image.open(img_path).convert("RGB").resize((1280, 720)); d = ImageDraw.Draw(im, "RGBA")
     for y in range(380, 720):
         d.line([(0, y), (1280, y)], fill=(0, 0, 0, int(210 * (y - 380) / 340)))
-    f = font("Malayalam", 92); lines = wrap(d, title_ml, f, 1150); y = 560 - 55 * (len(lines) - 1)
+    # Shrink the title until it fits in at most 3 lines above the channel name (no text cut off).
+    for size in (92, 84, 76, 68, 60, 54):
+        f = font("Malayalam", size); lines = wrap(d, title_ml, f, 1180); step = int(size * 1.22)
+        if len(lines) <= 2 or (len(lines) <= 3 and size <= 76):
+            break
+    lines = lines[:3]
+    y = 640 - step * len(lines)
     for ln in lines:
         w = d.textlength(ln, font=f)
         d.text(((1280 - w) // 2, y), ln, font=f, fill=(255, 248, 230), stroke_width=6, stroke_fill=(0, 0, 0))
-        y += 112
+        y += step
     f2 = font("English", 40); w = d.textlength(CH, font=f2)
     d.text(((1280 - w) // 2, 660), CH, font=f2, fill=(255, 226, 160), stroke_width=3, stroke_fill=(0, 0, 0))
     im.save(out, quality=90)
