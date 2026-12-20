@@ -79,6 +79,41 @@ def commons_info(title, width=1920):
             "license": meta.get("LicenseShortName", {}).get("value", ""),
             "author": strip_html(meta.get("Artist", {}).get("value", "")) or "Unknown author"}
 
+NOT_BUILDING_NAME = re.compile(r"(graveyard|cemetery|tomb|grotto|plaque|inscription|board|notice|signboard|statue|"
+                               r"painting|altar|interior|inside|ceiling|window|logo|map|portrait|procession|feast)", re.I)
+
+
+def looks_like_church_building(path):
+    """Ask Gemini (vision) whether the photo shows the church building. True when unsure or no key."""
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not key:
+        return True
+    import base64
+    try:
+        img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+        img.thumbnail((768, 768))
+        from io import BytesIO
+        buf = BytesIO()
+        img.save(buf, "JPEG", quality=85)
+        data = base64.b64encode(buf.getvalue()).decode()
+        question = ("Does this photo mainly show the outside of a church building (facade, towers or the whole "
+                    "church)? Answer only YES or NO. Plaques, text boards, graves, statues, interiors, people "
+                    "and paintings are NO.")
+        for model in os.getenv("GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite").split(","):
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model.strip()}:generateContent",
+                              params={"key": key}, timeout=60,
+                              json={"contents": [{"parts": [{"text": question},
+                                                            {"inline_data": {"mime_type": "image/jpeg", "data": data}}]}],
+                                    "generationConfig": {"temperature": 0}})
+            if r.ok:
+                answer = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip().upper()
+                print(f"Photo check {Path(path).name}: {answer[:10]}", flush=True)
+                return not answer.startswith("NO")
+    except Exception as exc:
+        print(f"Photo check skipped ({exc})", flush=True)
+    return True
+
+
 def saved_photos(church):
     folder = LOCAL_DIR / church["id"]
     sidecar = folder / "credits.json"
@@ -151,6 +186,8 @@ def resolve_photos(church, want=4, save=True):
     for n, entry in enumerate(church.get("photos", [])):
         try:
             if "commons" in entry:
+                if NOT_BUILDING_NAME.search(entry["commons"]):
+                    raise RuntimeError("file name suggests it is not the church building")
                 info = commons_info(entry["commons"])
                 if info["mime"] not in ("image/jpeg", "image/png"):
                     raise RuntimeError(f"not a JPEG/PNG ({info['mime']})")
@@ -161,6 +198,9 @@ def resolve_photos(church, want=4, save=True):
                 dest = folder / f"photo_{n}.jpg"
                 if not dest.exists():
                     download_commons(entry["commons"], dest)
+                if not looks_like_church_building(dest):
+                    dest.unlink(missing_ok=True)
+                    raise RuntimeError("photo check: not the church building (plaque, interior, grave, etc.)")
                 photos.append({"path": dest, "credit": f"{info['author']} / {info['license']} / Wikimedia Commons",
                                "source": info["page"], "license": info["license"],
                                "author": info["author"], "file": info["title"]})

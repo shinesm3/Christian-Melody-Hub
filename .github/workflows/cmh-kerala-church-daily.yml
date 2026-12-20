@@ -88,6 +88,7 @@ jobs:
       - name: Pick next church and fetch its exact photos (skips churches without a usable licensed photo)
         id: pick
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ALLOW_SHAREALIKE: ${{ vars.ALLOW_SHAREALIKE || '0' }}
           CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://www.youtube.com/@ChristianMelodyHubMusic; church history videos) python-requests"
         run: |
