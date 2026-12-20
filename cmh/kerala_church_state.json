@@ -11,9 +11,19 @@
       "staged_at_utc": "2026-12-19T21:33:08.849992+00:00",
       "title": "ഫോർട്ട് കൊച്ചി സെന്റ് ഫ്രാൻസിസ് പള്ളി ചരിത്രം | St. Francis Church #Shorts",
       "published_at_utc": "2026-12-19T12:00:00+00:00"
+    },
+    "basilica-of-our-lady-of-snows": {
+      "video_id": "UGW2eJ3qLdM",
+      "url": "https://youtu.be/UGW2eJ3qLdM",
+      "visibility": "pending_public",
+      "staged_at_utc": "2026-12-20T08:53:19.620024+00:00",
+      "title": "മഞ്ഞുമാതാ basilica ചരിത്രം | Basilica of Our Lady of Snows #Shorts"
     }
   },
-  "pending_public": null,
+  "pending_public": {
+    "church_id": "basilica-of-our-lady-of-snows",
+    "video_id": "UGW2eJ3qLdM"
+  },
   "last_published": {
     "church_id": "st-francis-fort-kochi",
     "video_id": "Sxr9KpF3AkA",

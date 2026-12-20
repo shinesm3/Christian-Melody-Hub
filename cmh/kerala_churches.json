@@ -36,7 +36,7 @@
     },
     {
       "id": "santa-cruz-basilica-fort-kochi",
-      "approved": true,
+      "approved": false,
       "name": "Santa Cruz Cathedral Basilica",
       "location": "Fort Kochi, Kochi",
       "district": "Ernakulam",
@@ -82,7 +82,8 @@
         {
           "commons": "File:Kathedralbasilika Santa Cruz 2018-04-04a.jpg"
         }
-      ]
+      ],
+      "blocked_reason": "No licensed photo usable:  not allowed: CC BY-SA 4.0 | {'commons': 'File:Santa Cruz Basilica Kochi.jpg'}: licence not allowed: CC BY-SA 4.0 | {'commons': 'File:Santa Cruz Cathedral 09.jpg'}: licence not allowed: CC BY-SA 4.0 | {'commons': 'File:Kathedralbasilika Santa Cruz 2018-04-04a.jpg'}: licence not allowed: CC BY-SA 4.0"
     },
     {
       "id": "st-andrews-basilica-arthunkal",
