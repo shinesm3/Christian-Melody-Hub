@@ -1,8 +1,8 @@
 """Production runner for the isolated Kerala Church Stories series.
 
-Uploads one curated church episode at a time. It stages as unlisted, records the
-YouTube video ID in repository state, and only then changes visibility to public.
-A pending upload is finalized before any new episode is rendered.
+Uploads one curated church episode at a time using the requested visibility.
+Scheduled runs publish directly as public; manual review runs can remain unlisted.
+The church ID is recorded after YouTube confirms the upload.
 """
 import argparse
 import json
@@ -100,7 +100,7 @@ def publish_pending(yt, state):
     return True
 
 
-def stage_one(yt, bank, state):
+def upload_one(yt, bank, state, privacy):
     import kerala_church_story as renderer
     church = select_next(bank, state)
     print(f"Selected unused church: {church['id']} — {church['name']}", flush=True)
@@ -120,7 +120,7 @@ def stage_one(yt, bank, state):
         "snippet": {"title": title, "description": make_description(church, report),
                     "tags": ["Kerala Church History", "Malayalam Christian", "Church Stories",
                              "Christian Melody Hub", "Shorts"], "categoryId": "22"},
-        "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False,
+        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True}
     }
     result = yt.videos().insert(
@@ -130,21 +130,27 @@ def stage_one(yt, bank, state):
     video_id = result.get("id")
     if not video_id:
         raise RuntimeError("YouTube did not return a video ID; state was not advanced.")
+    uploaded_at = datetime.now(timezone.utc).isoformat()
     state.setdefault("episodes", {})[church["id"]] = {
         "video_id": video_id, "url": "https://youtu.be/" + video_id,
-        "visibility": "pending_public", "staged_at_utc": datetime.now(timezone.utc).isoformat(),
+        "visibility": privacy, "uploaded_at_utc": uploaded_at,
+        "published_at_utc": uploaded_at if privacy == "public" else None,
         "title": title
     }
-    state["pending_public"] = {"church_id": church["id"], "video_id": video_id}
+    state["uploaded_church_ids"] = sorted(set(state.get("uploaded_church_ids", [])) | {church["id"]})
+    if privacy == "public":
+        state["last_published"] = {"church_id": church["id"], "video_id": video_id,
+                                   "url": "https://youtu.be/" + video_id,
+                                   "published_at_utc": uploaded_at}
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"STAGED UNLISTED: https://youtu.be/{video_id}", flush=True)
-    print("State recorded. The workflow must commit this state before making the video public.", flush=True)
+    print(f"{privacy.upper()} UPLOAD: https://youtu.be/{video_id}", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage-next", action="store_true")
-    parser.add_argument("--publish-pending", action="store_true")
+    parser.add_argument("--upload-next", action="store_true")
+    parser.add_argument("--privacy", choices=("public", "unlisted"), default="unlisted")
+    parser.add_argument("--publish-pending", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--next-id", action="store_true", help="print the next unused church id and exit (no YouTube login)")
     args = parser.parse_args()
     if args.next_id:
@@ -154,8 +160,8 @@ def main():
         else:
             print(select_next(read_json(BANK, {}), st)["id"])
         return
-    if args.stage_next == args.publish_pending:
-        parser.error("Choose exactly one of --stage-next or --publish-pending.")
+    if args.upload_next == args.publish_pending:
+        parser.error("Choose exactly one of --upload-next or --publish-pending.")
     state = read_json(STATE, {"uploaded_church_ids": [], "episodes": {}, "pending_public": None})
     yt = youtube()
     if args.publish_pending:
@@ -164,10 +170,10 @@ def main():
         return
     if state.get("pending_public"):
         publish_pending(yt, state)
-        print("Existing staged episode published; no second episode created in this run.", flush=True)
+        print("Legacy pending episode published; no new episode created in this run.", flush=True)
         return
     bank = read_json(BANK, {})
-    stage_one(yt, bank, state)
+    upload_one(yt, bank, state, args.privacy)
 
 
 if __name__ == "__main__":

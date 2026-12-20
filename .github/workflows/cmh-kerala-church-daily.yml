@@ -1,8 +1,8 @@
 name: CMH Kerala Church Stories - Daily Public
 
-# Main trigger: cron-job.org at 10:00 AM IST with {"ref":"main","inputs":{"privacy":"public"}}.
-# Backup trigger: GitHub's own schedule at 10:00 AM IST (it can be late or skipped).
-# The "guard" job makes sure only ONE church story is published per day, whichever trigger fires first.
+# Daily GitHub Actions schedule: 10:00 AM IST. Scheduled uploads are Public.
+# Manual runs default to Unlisted for review; Public can be selected explicitly.
+# The guard prevents more than one public church story from being published per IST day.
 on:
   schedule:
     - cron: "30 4 * * *"
@@ -130,8 +130,9 @@ jobs:
           pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Render and upload the church episode (unlisted staging)
+      - name: Render and upload the church episode
         env:
+          UPLOAD_PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.privacy || 'unlisted' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -147,9 +148,9 @@ jobs:
           PYTHONUNBUFFERED: "1"
           MALAYALAM_FONT: /usr/share/fonts/truetype/noto/NotoSansMalayalam-Regular.ttf
           CMH_USER_AGENT: "ChristianMelodyHub-ChurchStories/1.0 (https://github.com/shinesm3/Christian-Melody-Hub)"
-        run: python -u cmh/kerala_church_publish.py --stage-next
+        run: python -u cmh/kerala_church_publish.py --upload-next --privacy "$UPLOAD_PRIVACY"
 
-      - name: Save upload history and photos (before going public)
+      - name: Save upload history and photos
         run: |
           git config user.name "cmh-church-bot"
           git config user.email "cmh-church-bot@users.noreply.github.com"
@@ -166,34 +167,8 @@ jobs:
             git pull --rebase origin "${GITHUB_REF_NAME}"
             sleep 5
           done
-          echo "::error::History could not be pushed. The video stays UNLISTED; it will be published by the next run."
+          echo "::error::Upload completed, but history could not be pushed. Check the YouTube video and update cmh/kerala_church_state.json before retrying to prevent a duplicate."
           exit 1
-
-      - name: Make the video public
-        if: github.event_name == 'schedule' || inputs.privacy == 'public'
-        env:
-          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-          CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
-          CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
-        run: python -u cmh/kerala_church_publish.py --publish-pending
-
-      - name: Save final public status
-        if: success() && (github.event_name == 'schedule' || inputs.privacy == 'public')
-        run: |
-          git config user.name "cmh-church-bot"
-          git config user.email "cmh-church-bot@users.noreply.github.com"
-          git add cmh/kerala_church_state.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Confirm Kerala Church Stories public release"
-            for attempt in 1 2 3 4 5; do
-              if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
-              git pull --rebase origin "${GITHUB_REF_NAME}"
-              sleep 5
-            done
-            echo "::error::Final status not pushed. Check cmh/kerala_church_state.json by hand."
-            exit 1
-          fi
 
       - name: Keep the video for review
         if: always()
