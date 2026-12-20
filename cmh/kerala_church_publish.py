@@ -83,12 +83,21 @@ def publish_pending(yt, state):
     pending = state.get("pending_public")
     if not pending:
         return False
-    yt.videos().update(
-        part="status",
-        body={"id": pending["video_id"], "status": {"privacyStatus": "public"}}
-    ).execute()
     episode = state.setdefault("episodes", {}).setdefault(pending["church_id"], {})
-    episode["visibility"] = "public"
+    try:
+        yt.videos().update(
+            part="status",
+            body={"id": pending["video_id"], "status": {"privacyStatus": "public"}}
+        ).execute()
+        episode["visibility"] = "public"
+    except Exception as exc:  # the YouTube token may only allow uploads (no privacy changes)
+        print(f"::warning::Could not change https://youtu.be/{pending['video_id']} to public ({exc}). "
+              "Make it public by hand in YouTube Studio. It is recorded as used, so it will not repeat.", flush=True)
+        episode["visibility"] = "unlisted_make_public_by_hand"
+        state["uploaded_church_ids"] = sorted(set(state.get("uploaded_church_ids", [])) | {pending["church_id"]})
+        state["pending_public"] = None
+        STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return "recorded"
     episode["published_at_utc"] = datetime.now(timezone.utc).isoformat()
     state["uploaded_church_ids"] = sorted(set(state.get("uploaded_church_ids", [])) | {pending["church_id"]})
     state["last_published"] = {"church_id": pending["church_id"], "video_id": pending["video_id"],
@@ -100,7 +109,7 @@ def publish_pending(yt, state):
     return True
 
 
-def stage_one(yt, bank, state):
+def stage_one(yt, bank, state, privacy="unlisted"):
     import kerala_church_story as renderer
     church = select_next(bank, state)
     print(f"Selected unused church: {church['id']} — {church['name']}", flush=True)
@@ -120,7 +129,7 @@ def stage_one(yt, bank, state):
         "snippet": {"title": title, "description": make_description(church, report),
                     "tags": ["Kerala Church History", "Malayalam Christian", "Church Stories",
                              "Christian Melody Hub", "Shorts"], "categoryId": "22"},
-        "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False,
+        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True}
     }
     result = yt.videos().insert(
@@ -130,21 +139,27 @@ def stage_one(yt, bank, state):
     video_id = result.get("id")
     if not video_id:
         raise RuntimeError("YouTube did not return a video ID; state was not advanced.")
-    state.setdefault("episodes", {})[church["id"]] = {
-        "video_id": video_id, "url": "https://youtu.be/" + video_id,
-        "visibility": "pending_public", "staged_at_utc": datetime.now(timezone.utc).isoformat(),
-        "title": title
-    }
-    state["pending_public"] = {"church_id": church["id"], "video_id": video_id}
+    now = datetime.now(timezone.utc).isoformat()
+    episode = {"video_id": video_id, "url": "https://youtu.be/" + video_id, "staged_at_utc": now, "title": title}
+    if privacy == "public":
+        episode.update(visibility="public", published_at_utc=now)
+        state["uploaded_church_ids"] = sorted(set(state.get("uploaded_church_ids", [])) | {church["id"]})
+        state["last_published"] = {"church_id": church["id"], "video_id": video_id,
+                                   "url": "https://youtu.be/" + video_id, "published_at_utc": now}
+        state["pending_public"] = None
+    else:
+        episode["visibility"] = "pending_public"
+        state["pending_public"] = {"church_id": church["id"], "video_id": video_id}
+    state.setdefault("episodes", {})[church["id"]] = episode
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"STAGED UNLISTED: https://youtu.be/{video_id}", flush=True)
-    print("State recorded. The workflow must commit this state before making the video public.", flush=True)
+    print(f"UPLOADED {privacy.upper()}: https://youtu.be/{video_id}", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage-next", action="store_true")
     parser.add_argument("--publish-pending", action="store_true")
+    parser.add_argument("--privacy", choices=["public", "unlisted"], default="unlisted")
     parser.add_argument("--next-id", action="store_true", help="print the next unused church id and exit (no YouTube login)")
     args = parser.parse_args()
     if args.next_id:
@@ -163,11 +178,11 @@ def main():
             print("No pending video to publish.", flush=True)
         return
     if state.get("pending_public"):
-        publish_pending(yt, state)
-        print("Existing staged episode published; no second episode created in this run.", flush=True)
-        return
+        if publish_pending(yt, state) is True:
+            print("Existing staged episode published; no second episode created in this run.", flush=True)
+            return
     bank = read_json(BANK, {})
-    stage_one(yt, bank, state)
+    stage_one(yt, bank, state, args.privacy)
 
 
 if __name__ == "__main__":
