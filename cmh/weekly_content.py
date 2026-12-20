@@ -20,7 +20,17 @@ KINDS = {
     "prayer": ("ശുഭരാത്രി", "Night Prayer", "A calm night prayer for God's peace, rest and protection", 35, 45),
     "fact": ("അറിയാമോ?", "Bible Fact", "One well-established Bible fact with a supporting reference; do not speculate", 35, 45),
     "inspire": ("പ്രചോദനം", "Inspiration", "A short inspirational Christian reflection on faith and hope", 45, 60),
+    "christmas": ("ക്രിസ്മസ്", "Christmas Special", "A warm, joyful Christmas Short for Malayalam families", 40, 55),
 }
+CHRISTMAS_TOPICS = [
+    "The journey of Mary and Joseph to Bethlehem (Luke 2:1-7); mention how Kerala homes prepare for Christmas",
+    "The star that led the wise men (Matthew 2:1-10); connect it to the Christmas star (നക്ഷത്രം) hung in Kerala homes",
+    "Jesus laid in a manger (Luke 2:7); connect it to the crib (പുൽക്കൂട്) Kerala families build",
+    "The angels and the shepherds (Luke 2:8-20); connect it to carol singing (കരോൾ) going house to house in Kerala",
+    "Immanuel, God with us (Matthew 1:23); a Christmas Eve blessing before midnight Mass (പാതിരാ കുർബാന)",
+    "Christmas Day blessing for every family: joy, peace and love because Jesus is born (Luke 2:10-11)",
+    "The gifts of the wise men (Matthew 2:11); what gift can we give Jesus this Christmas",
+]
 STORIES = [
     "David and Goliath (1 Samuel 17)", "Noah and the ark (Genesis 6–9)",
     "Joseph forgives his brothers (Genesis 45)", "Moses and the Red Sea (Exodus 14)",
@@ -84,6 +94,9 @@ def create_text(kind, st):
     if kind == "story":
         story = STORIES[st["story_index"] % len(STORIES)]
         task += ": " + story
+    if kind == "christmas":
+        task += ": " + CHRISTMAS_TOPICS[st["story_index"] % len(CHRISTMAS_TOPICS)]
+        task += ". Keep Bible facts exact to the cited passage; Kerala traditions are mentioned only as customs, not as Bible facts. Start with a joyful hook. Title in English must include 'Christmas'"
 
     recent_titles = [str(x).lower() for x in st.get("titles", [])]
     recent_keys = set(str(x) for x in st.get("keys", []))
@@ -312,7 +325,7 @@ def upload_unlisted(yt,c,kind,video):
           "status":{"privacyStatus":privacy,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
     result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),resumable=True,chunksize=-1)).execute()
     print(f"{privacy.upper()} UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
-    if kind in ("blessing", "prayer"):
+    if kind in ("blessing", "prayer", "christmas"):
         try:
             import playlist_helper
             playlist_helper.add_to_playlist(result["id"], kind, yt)
@@ -332,7 +345,7 @@ def main():
     # Save state only after a successful upload, with a unique run marker.
     st["titles"]=(st["titles"]+[content["title_en"]])[-300:]
     st["keys"]=(st["keys"]+[content["key"]])[-1000:]
-    if kind=="story": st["story_index"] += 1
+    if kind in ("story", "christmas"): st["story_index"] += 1
     tmp=STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(st,ensure_ascii=False,indent=2),encoding="utf-8")
     tmp.replace(STATE)
