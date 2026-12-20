@@ -106,7 +106,7 @@ def create_text(kind, st):
             c = llm(f"""Create a YouTube Short script for {CHANNEL}, a Malayalam Christian channel.
 Series: {en}. Task: {task}.
 Write natural spoken Malayalam in Malayalam script, around {low}-{high} words.
-The first sentence must be a compelling hook for the first 3 seconds. Keep it biblically faithful, gentle and accessible.
+The first sentence must be a short, direct hook (max 6 words) that speaks to the viewer's heart, for example a gentle question like "നിങ്ങൾ തളർന്നിരിക്കുകയാണോ?" or "ഇന്ന് മനസ്സ് ഭാരപ്പെട്ടിരിക്കുന്നുവോ?". Never start with a greeting or the channel name. Keep it biblically faithful, gentle and accessible.
 Do not promise healing, wealth or guaranteed outcomes. Do not copy a published Bible translation or hymn; use your own wording.
 For verse/fact, provide a precise Bible reference and do not invent facts. For story, stay within the cited story.
 Avoid these recent titles: {st['titles'][-30:]}
@@ -131,6 +131,8 @@ Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam na
         if key in recent_keys or title.lower() in recent_titles:
             print("Duplicate detected; retrying.", flush=True)
             continue
+        if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
+            narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
         c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
         print(f"AI script accepted on attempt {attempt + 1}.", flush=True)
         return c
