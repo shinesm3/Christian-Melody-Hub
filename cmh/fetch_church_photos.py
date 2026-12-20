@@ -28,7 +28,7 @@ def main():
         print(f"FETCH FAILED: {exc}", flush=True)
         problems = str(exc).split("Problems:", 1)[-1].split(" | ")
         permanent = bool(problems) and all(
-            re.search(r"licence not allowed|too small|not a JPEG|Commons file not found|no photos listed", p) for p in problems)
+            re.search(r"licence not allowed|too small|not a JPEG|Commons file not found|no photos listed|not the church building|file name suggests", p) for p in problems)
         if permanent and isinstance(data, dict):
             church["approved"] = False
             church["blocked_reason"] = "No licensed photo usable: " + str(exc)[-300:]
