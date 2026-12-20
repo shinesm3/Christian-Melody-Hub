@@ -139,6 +139,8 @@ def stage_one(yt, bank, state, privacy="unlisted"):
     video_id = result.get("id")
     if not video_id:
         raise RuntimeError("YouTube did not return a video ID; state was not advanced.")
+    import playlist_helper
+    playlist_helper.add_to_playlist(video_id, "church", yt)
     now = datetime.now(timezone.utc).isoformat()
     episode = {"video_id": video_id, "url": "https://youtu.be/" + video_id, "staged_at_utc": now, "title": title}
     if privacy == "public":

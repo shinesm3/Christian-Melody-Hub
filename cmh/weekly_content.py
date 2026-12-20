@@ -312,6 +312,12 @@ def upload_unlisted(yt,c,kind,video):
           "status":{"privacyStatus":privacy,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
     result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),resumable=True,chunksize=-1)).execute()
     print(f"{privacy.upper()} UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
+    if kind in ("blessing", "prayer"):
+        try:
+            import playlist_helper
+            playlist_helper.add_to_playlist(result["id"], kind, yt)
+        except Exception as exc:
+            print("Playlist step skipped:", exc, flush=True)
 
 def main():
     kind=choose_kind(); st=state_load()
