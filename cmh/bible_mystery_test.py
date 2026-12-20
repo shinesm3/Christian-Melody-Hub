@@ -94,6 +94,10 @@ Create a suspenseful but respectful 35-45 second script:
 - reveal the answer
 - explain it briefly and show the exact Bible reference
 - natural subscribe invitation
+Title rules (title_ml): 3-7 Malayalam words, max 45 characters, Malayalam script only (no English or other scripts).
+Name the Bible person and the surprising event, like "ഭ്രാന്ത് അഭിനയിച്ച് രക്ഷപെട്ട ദാവീദ്" or "ഇടത്തൈയ്യനായ ഒരു ന്യായാധിപൻ!".
+Do NOT use the words രഹസ്യം / രഹസ്യ / മിസ്റ്ററി in the title. Vary the style: a question, an exclamation, or a short statement.
+Recent titles to avoid copying: {json.dumps([e.get("title_ml", "") for e in state["episodes"][-12:]], ensure_ascii=False)}
 Return JSON only:
 {{"topic":"short unique topic label","title_ml":"short Malayalam title",
 "reference":"precise Bible book chapter:verse range",
@@ -122,6 +126,15 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             continue
         if not all(re.search(r"[ഀ-ൿ]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
             continue
+        if (len(title) > 55 or re.search(r"രഹസ്യ|മിസ്റ്ററി", title)
+                or not re.fullmatch(r"[ഀ-ൿ\s!?.,:'\-‍‌]+", title)):
+            print(f"Title rejected (style rules): {title}", flush=True)
+            if attempt < 4:
+                prompt += "\nPrevious title broke the title rules. Write a Malayalam-only title naming the person and event, without രഹസ്യം."
+                continue
+            words = [w for w in re.sub(r"[^ഀ-ൿ\s‍‌]", " ", narration).split() if "രഹസ്യ" not in w]
+            title = " ".join(words[:6]) + "?"
+            print(f"Using a title from the opening words instead: {title}", flush=True)
         if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
             continue
         ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
