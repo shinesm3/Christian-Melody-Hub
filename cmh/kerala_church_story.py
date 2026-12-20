@@ -382,7 +382,7 @@ def render_preview(church_id=None):
     images, audios, image_credits = [], [], []
     for index, scene in enumerate(story["scenes"], start=1):
         image_path = OUT / f"church_scene_{index:02d}.png"
-        image_credits.append(church_photo.make_scene(church, index, image_path, photos=photos, credit_font=caption_font(30)))
+        image_credits.append(church_photo.make_scene(church, index, image_path, photos=photos, credit_font=church_outro.latin_font(26)))
         audio_path = OUT / f"narration_{index:02d}.wav"
         seconds = voice.speak(scene["narration_ml"], audio_path)
         images.append(image_path)
