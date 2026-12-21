@@ -2,6 +2,7 @@
   "series": "Kerala Church Stories",
   "uploaded_church_ids": [
     "basilica-of-our-lady-of-snows",
+    "infant-jesus-cathedral",
     "st-francis-fort-kochi"
   ],
   "episodes": {
@@ -20,13 +21,21 @@
       "staged_at_utc": "2026-12-20T08:53:19.620024+00:00",
       "title": "മഞ്ഞുമാതാ basilica ചരിത്രം | Basilica of Our Lady of Snows #Shorts",
       "published_at_utc": "2026-12-20T10:19:53.884585+00:00"
+    },
+    "infant-jesus-cathedral": {
+      "video_id": "V-mDQxAmUh0",
+      "url": "https://youtu.be/V-mDQxAmUh0",
+      "staged_at_utc": "2026-12-21T04:53:12.806121+00:00",
+      "title": "കൊല്ലത്തെ ശിശു യേശു കത്തീഡ്രലിൻ്റെ ചരിത്രം | Infant Jesus Cathedral #Shorts",
+      "visibility": "public",
+      "published_at_utc": "2026-12-21T04:53:12.806121+00:00"
     }
   },
   "pending_public": null,
   "last_published": {
-    "church_id": "basilica-of-our-lady-of-snows",
-    "video_id": "UGW2eJ3qLdM",
-    "url": "https://youtu.be/UGW2eJ3qLdM",
-    "published_at_utc": "2026-12-20T10:19:53.884585+00:00"
+    "church_id": "infant-jesus-cathedral",
+    "video_id": "V-mDQxAmUh0",
+    "url": "https://youtu.be/V-mDQxAmUh0",
+    "published_at_utc": "2026-12-21T04:53:12.806121+00:00"
   }
 }
