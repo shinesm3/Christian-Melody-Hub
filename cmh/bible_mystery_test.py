@@ -113,6 +113,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
     for attempt in range(5):
         c = mystery_llm(prompt)
         if not isinstance(c, dict):
+            print(f"Attempt {attempt+1}/5 rejected: model did not return a JSON object.", flush=True)
             continue
         topic = str(c.get("topic", "")).strip()
         title = str(c.get("title_ml", "")).strip()
@@ -120,11 +121,17 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         answer = str(c.get("answer", "")).strip()
         narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
-        if not (topic and title and reference and answer and
-                re.search(r"[ഀ-ൿ]", narration) and
-                55 <= len(narration.split()) <= 140 and len(scenes) == 3):
+        if not (isinstance(scenes, list) and len(scenes) == 3 and all(isinstance(s, dict) for s in scenes)):
+            print(f"Attempt {attempt+1}/5 rejected: need exactly 3 scenes.", flush=True)
             continue
         if not all(re.search(r"[ഀ-ൿ]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
+            print(f"Attempt {attempt+1}/5 rejected: a scene is missing Malayalam narration or an image prompt.", flush=True)
+            continue
+        # Use the three scene narrations as the full script, so they always match exactly.
+        narration = " ".join(str(s["narration"]).strip() for s in scenes)
+        if not (topic and title and reference and answer and 55 <= len(narration.split()) <= 140):
+            print(f"Attempt {attempt+1}/5 rejected: missing topic/title/reference/answer or "
+                  f"{len(narration.split())} words (need 55-140).", flush=True)
             continue
         if (len(title) > 55 or re.search(r"രഹസ്യ|മിസ്റ്ററി", title)
                 or not re.fullmatch(r"[ഀ-ൿ\s!?.,:'\-‍‌]+", title)):
@@ -135,8 +142,6 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             words = [w for w in re.sub(r"[^ഀ-ൿ\s‍‌]", " ", narration).split() if "രഹസ്യ" not in w]
             title = " ".join(words[:6]) + "?"
             print(f"Using a title from the opening words instead: {title}", flush=True)
-        if "".join(str(s["narration"]) for s in scenes).replace(" ", "") != narration.replace(" ", ""):
-            continue
         ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
         topic_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", topic.lower())
         title_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", title.lower())
@@ -153,7 +158,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             print("Duplicate topic/reference/title detected; requesting a fresh mystery.", flush=True)
             prompt += "\nPrevious attempt was rejected as duplicate. Choose a completely different person/event and passage."
             continue
-        c["topic"], c["title_ml"], c["reference"] = topic, title, reference
+        c["topic"], c["title_ml"], c["reference"], c["narration"] = topic, title, reference, narration
         return c
     raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
 
