@@ -527,10 +527,6 @@ def get_youtube():
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["GOOGLE_OAUTH_CLIENT_ID"],
         client_secret=os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
-        scopes=[
-            "https://www.googleapis.com/auth/youtube.upload",
-            "https://www.googleapis.com/auth/youtube.readonly",
-        ],
     )
     youtube = build("youtube", "v3", credentials=credentials)
     # Fail closed: never upload if OAuth is authorized for the wrong channel.
