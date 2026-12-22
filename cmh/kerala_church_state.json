@@ -3,6 +3,7 @@
   "uploaded_church_ids": [
     "basilica-of-our-lady-of-snows",
     "infant-jesus-cathedral",
+    "mar-sabor-and-mar-afroth-church",
     "st-francis-fort-kochi"
   ],
   "episodes": {
@@ -29,13 +30,21 @@
       "title": "കൊല്ലത്തെ ശിശു യേശു കത്തീഡ്രലിൻ്റെ ചരിത്രം | Infant Jesus Cathedral #Shorts",
       "visibility": "public",
       "published_at_utc": "2026-12-21T04:53:12.806121+00:00"
+    },
+    "mar-sabor-and-mar-afroth-church": {
+      "video_id": "RVQQSWVY-0s",
+      "url": "https://youtu.be/RVQQSWVY-0s",
+      "staged_at_utc": "2026-12-22T04:58:28.351442+00:00",
+      "title": "അങ്കമാലി ആര്യമ്പള്ളി പള്ളിയുടെ ചരിത്രം | Mar Sabor and Mar Afroth Church #Shorts",
+      "visibility": "public",
+      "published_at_utc": "2026-12-22T04:58:28.351442+00:00"
     }
   },
   "pending_public": null,
   "last_published": {
-    "church_id": "infant-jesus-cathedral",
-    "video_id": "V-mDQxAmUh0",
-    "url": "https://youtu.be/V-mDQxAmUh0",
-    "published_at_utc": "2026-12-21T04:53:12.806121+00:00"
+    "church_id": "mar-sabor-and-mar-afroth-church",
+    "video_id": "RVQQSWVY-0s",
+    "url": "https://youtu.be/RVQQSWVY-0s",
+    "published_at_utc": "2026-12-22T04:58:28.351442+00:00"
   }
 }
