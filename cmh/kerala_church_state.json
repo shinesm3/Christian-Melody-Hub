@@ -4,6 +4,7 @@
     "basilica-of-our-lady-of-snows",
     "infant-jesus-cathedral",
     "mar-sabor-and-mar-afroth-church",
+    "mary-queen-church",
     "st-francis-fort-kochi"
   ],
   "episodes": {
@@ -38,13 +39,21 @@
       "title": "അങ്കമാലി ആര്യമ്പള്ളി പള്ളിയുടെ ചരിത്രം | Mar Sabor and Mar Afroth Church #Shorts",
       "visibility": "public",
       "published_at_utc": "2026-12-22T04:58:28.351442+00:00"
+    },
+    "mary-queen-church": {
+      "video_id": "XEQmxhoV4Po",
+      "url": "https://youtu.be/XEQmxhoV4Po",
+      "staged_at_utc": "2026-12-23T05:31:43.304435+00:00",
+      "title": "മേരി ക്വീൻ ചർച്ച് ചരിത്രം | Mary Queen Church #Shorts",
+      "visibility": "public",
+      "published_at_utc": "2026-12-23T05:31:43.304435+00:00"
     }
   },
   "pending_public": null,
   "last_published": {
-    "church_id": "mar-sabor-and-mar-afroth-church",
-    "video_id": "RVQQSWVY-0s",
-    "url": "https://youtu.be/RVQQSWVY-0s",
-    "published_at_utc": "2026-12-22T04:58:28.351442+00:00"
+    "church_id": "mary-queen-church",
+    "video_id": "XEQmxhoV4Po",
+    "url": "https://youtu.be/XEQmxhoV4Po",
+    "published_at_utc": "2026-12-23T05:31:43.304435+00:00"
   }
 }
