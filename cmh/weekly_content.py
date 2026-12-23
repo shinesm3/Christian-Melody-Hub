@@ -56,32 +56,52 @@ def state_load():
     data.setdefault("story_index", 0)
     return data
 
+GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
+
 def llm(prompt):
     key = os.getenv("GEMINI_API_KEY", "")
-    models = [x.strip() for x in os.getenv("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.0-flash").split(",") if x.strip()]
+    models = [x.strip() for x in os.getenv(
+        "GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash").split(",") if x.strip()]
     for model in models:
         if not key: break
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": key},
-                json={"contents":[{"parts":[{"text":prompt}]}],
-                      "generationConfig":{"responseMimeType":"application/json","temperature":0.75}},
-                timeout=100)
-            if r.ok:
-                obj = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-                return obj[0] if isinstance(obj, list) else obj
-            print("Gemini", model, r.status_code, r.text[:300], flush=True)
-        except Exception as e: print("Gemini error:", e, flush=True)
+        for tries in range(2):
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    params={"key": key},
+                    json={"contents":[{"parts":[{"text":prompt}]}],
+                          "generationConfig":{"responseMimeType":"application/json","temperature":0.75}},
+                    timeout=100)
+                if r.ok:
+                    obj = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                    return obj[0] if isinstance(obj, list) else obj
+                print("Gemini", model, r.status_code, r.text[:300], flush=True)
+                if r.status_code not in (429, 500, 503) or tries:
+                    break
+                time.sleep(8)
+            except Exception as e:
+                print("Gemini error:", e, flush=True)
+                break
     groq = os.getenv("GROQ_API_KEY", "")
     if groq:
-        r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization":"Bearer "+groq},
-            json={"model":os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),
-                  "messages":[{"role":"user","content":prompt}],
-                  "response_format":{"type":"json_object"}}, timeout=100)
-        r.raise_for_status()
-        return json.loads(r.json()["choices"][0]["message"]["content"])
+        # Try the configured Groq model first, then a model that is known to work,
+        # so a retired GROQ_MODEL (for example llama-3.3-70b-versatile) is not fatal.
+        groq_models = []
+        for m in (os.getenv("GROQ_MODEL", "").strip(), GROQ_FALLBACK_MODEL):
+            if m and m not in groq_models: groq_models.append(m)
+        for model in groq_models:
+            try:
+                r = requests.post("https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization":"Bearer "+groq},
+                    json={"model":model,
+                          "messages":[{"role":"user","content":prompt}],
+                          "response_format":{"type":"json_object"}}, timeout=100)
+                if r.ok:
+                    return json.loads(r.json()["choices"][0]["message"]["content"])
+                print("Groq", model, r.status_code, r.text[:300], flush=True)
+            except Exception as e:
+                print("Groq", model, "error:", e, flush=True)
+        raise RuntimeError("All Gemini and Groq models failed")
     raise RuntimeError("Text generation failed: configure GEMINI_API_KEY or GROQ_API_KEY")
 
 def choose_kind():
@@ -113,6 +133,8 @@ Avoid these recent titles: {st['titles'][-30:]}
 Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam narration", "reference":"Bible reference or empty", "image":"English cinematic vertical image prompt, no words or watermark", "hashtags":["tag1","tag2","tag3"] }}""")
         except Exception as exc:
             print(f"Text generation attempt {attempt + 1} failed: {exc}", flush=True)
+            if attempt < 3:
+                time.sleep(20 * (attempt + 1))  # give a busy model time to recover
             continue
 
         if not isinstance(c, dict):
