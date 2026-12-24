@@ -5,6 +5,7 @@
     "infant-jesus-cathedral",
     "mar-sabor-and-mar-afroth-church",
     "mary-queen-church",
+    "port-kollam-church",
     "st-francis-fort-kochi"
   ],
   "episodes": {
@@ -47,13 +48,21 @@
       "title": "മേരി ക്വീൻ ചർച്ച് ചരിത്രം | Mary Queen Church #Shorts",
       "visibility": "public",
       "published_at_utc": "2026-12-23T05:31:43.304435+00:00"
+    },
+    "port-kollam-church": {
+      "video_id": "2WUPY2OYHhM",
+      "url": "https://youtu.be/2WUPY2OYHhM",
+      "staged_at_utc": "2026-12-24T14:46:21.878577+00:00",
+      "title": "പോർട്ട് കൊല്ലം പള്ളിയുടെ ചരിത്രം | Port Kollam Church #Shorts",
+      "visibility": "public",
+      "published_at_utc": "2026-12-24T14:46:21.878577+00:00"
     }
   },
   "pending_public": null,
   "last_published": {
-    "church_id": "mary-queen-church",
-    "video_id": "XEQmxhoV4Po",
-    "url": "https://youtu.be/XEQmxhoV4Po",
-    "published_at_utc": "2026-12-23T05:31:43.304435+00:00"
+    "church_id": "port-kollam-church",
+    "video_id": "2WUPY2OYHhM",
+    "url": "https://youtu.be/2WUPY2OYHhM",
+    "published_at_utc": "2026-12-24T14:46:21.878577+00:00"
   }
 }
