@@ -132,10 +132,23 @@ def stage_one(yt, bank, state, privacy="unlisted"):
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True}
     }
-    result = yt.videos().insert(
-        part="snippet,status", body=body,
-        media_body=MediaFileUpload(str(OUTPUT), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
-    ).execute()
+    # Rendering takes ~40 minutes, so the connection opened at login has gone stale by now.
+    # Open a fresh YouTube connection for the upload and retry if the network drops.
+    import time
+    result = None
+    for attempt in range(1, 4):
+        try:
+            yt = youtube()
+            result = yt.videos().insert(
+                part="snippet,status", body=body,
+                media_body=MediaFileUpload(str(OUTPUT), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
+            ).execute(num_retries=3)
+            break
+        except (BrokenPipeError, ConnectionError, OSError) as exc:
+            print(f"Upload connection problem (attempt {attempt}/3): {exc}", flush=True)
+            if attempt == 3:
+                raise
+            time.sleep(20 * attempt)
     video_id = result.get("id")
     if not video_id:
         raise RuntimeError("YouTube did not return a video ID; state was not advanced.")
