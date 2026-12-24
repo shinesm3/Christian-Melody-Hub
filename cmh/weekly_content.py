@@ -335,7 +335,15 @@ def upload_unlisted(yt,c,kind,video):
     desc=(f"{en}{reference}\n\n{c['narration']}\n\nOriginal Malayalam devotional content. Narration and artwork are AI-assisted.\n\n#Shorts #MalayalamChristian #ChristianMelodyHub")
     body={"snippet":{"title":f"{c['title_en']} | {en} #Shorts"[:100],"description":desc[:4900],"tags":tags[:15],"categoryId":"22"},
           "status":{"privacyStatus":privacy,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
-    result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),resumable=True,chunksize=-1)).execute()
+    import time
+    for attempt in range(1,4):
+        try:
+            result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),mimetype="video/mp4",resumable=True,chunksize=8*1024*1024)).execute(num_retries=3)
+            break
+        except (BrokenPipeError,ConnectionError,OSError) as exc:
+            print(f"Upload connection problem (attempt {attempt}/3): {exc}",flush=True)
+            if attempt==3: raise
+            time.sleep(20*attempt); yt=youtube()
     print(f"{privacy.upper()} UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
     if kind in ("blessing", "prayer", "christmas"):
         try:
