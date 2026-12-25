@@ -28,9 +28,10 @@ STATE = HERE / "kerala_church_state.json"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 ROOT_CATEGORIES = ["Category:Churches in Kerala", "Category:Cathedrals in Kerala"]
 MAX_DEPTH = 3
-MAX_CANDIDATES_CHECKED = 80
+MAX_CANDIDATES_CHECKED = 400      # the whole category (about 220 pages); a lower cap re-checked the same A-R pages daily
 
-BAD_TITLE = re.compile(r"\b(temple|mosque|masjid|school|college|hospital|university|seminary|diocese|archdiocese|"
+CHURCH_TITLE = re.compile(r"\b(church|basilica|cathedral|chapel|[a-z]*pally|[a-z]*palli)\b", re.I)
+BAD_TITLE = re.compile(r"\b(eparchy|archeparchy|exarchate|metropolitan archbishop|churches|pentecostalism|seminary|temple|mosque|masjid|school|college|hospital|university|seminary|diocese|archdiocese|"
                        r"list of|cemetery|monastery|convent|ashram|institute|bank|hotel|church of south india|"
                        r"church of england|association|society|synod|congregation)\b", re.I)
 LEGEND = re.compile(r"\b(legend|legends|believed|said to|reportedly|allegedly|according to tradition|traditionally|"
@@ -166,6 +167,8 @@ def build_record(title, cat, page, existing_keys, existing_ids, existing_names=(
     tk = token_key(name)
     if tk and any(tk == token_key(k) for k in existing_names):
         return None, "same church as one already in the list"
+    if not CHURCH_TITLE.search(title):
+        return None, "not a single church article"
     if BAD_TITLE.search(title) or not re.search(r"church|basilica|cathedral|chapel|pally", title + " " + (page.get("extract") or "")[:300], re.I):
         return None, "not a single church article"
     extract = page.get("extract") or ""
@@ -209,6 +212,17 @@ def main():
 
     bank = json.loads(BANK.read_text(encoding="utf-8"))
     state = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    unblocked = 0
+    if cp.allowed_license("CC BY-SA 4.0"):       # share-alike photos were allowed later: give those churches back
+        for c in bank["churches"]:
+            why = c.get("blocked_reason", "")
+            if c.get("approved") is False and why.startswith("No licensed photo usable") and "CC BY-SA" in why:
+                c["approved"] = True
+                c.pop("blocked_reason")
+                unblocked += 1
+                print(f"Unblocked (share-alike photos are allowed now): {c['id']}", flush=True)
+        if unblocked and not args.dry_run:
+            BANK.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     have = unused_count(bank, state)
     print(f"Unused churches with photos: {have} (minimum wanted: {args.min_unused})", flush=True)
     if have >= args.min_unused:
