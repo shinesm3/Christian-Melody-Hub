@@ -1,0 +1,52 @@
+name: CMH Auto Retry
+
+# When a daily video fails BEFORE anything reached YouTube, wait 10 minutes and run it again (at most 2 retries).
+# It never repeats a run whose log shows a YouTube link, so it cannot post the same video twice.
+on:
+  workflow_run:
+    workflows:
+      - CMH Daily Night Prayer
+      - CMH Daily Morning Blessing
+      - CMH Christmas Special
+      - CMH Bible Mystery - Daily Public Uploads
+      - CMH Kerala Church Stories - Daily Public
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3 && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Retry only when nothing was uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          sleep 30
+          for job in $(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[].id'); do
+            gh api "repos/$REPO/actions/jobs/$job/logs" >> run.log
+          done
+          if [ ! -s run.log ]; then
+            echo "::warning::The log could not be read, so the run is not repeated."
+            exit 0
+          fi
+          if grep -q "youtu\.be/" run.log; then
+            echo "::warning::A video already reached YouTube in this run, so it is not repeated."
+            exit 0
+          fi
+          sleep 600
+          WORKFLOW_ID=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .workflow_id)
+          NEWEST=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          if [ "$NEWEST" != "$RUN_ID" ]; then
+            echo "::notice::A newer run of this series already exists, so the old one is not repeated."
+            exit 0
+          fi
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "Started the failed run again."
