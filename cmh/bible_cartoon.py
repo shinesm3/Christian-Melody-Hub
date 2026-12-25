@@ -103,65 +103,44 @@ def scene_clip(img, seconds, index, out):
 
 
 def build(story):
+    """Animated cartoon: the cloned voice reads each caption, each scene lasts as long as its line."""
+    import cartoon_nativity as cn
     voice = wc.Voice()
-    clips, durs, captions, t = [], [], [], 0.0
-    XF = 0.6
-    for i, (prompt, line) in enumerate(story["scenes"]):
-        print(f"Scene {i+1}/{len(story['scenes'])}", flush=True)
-        img = WORK / f"scene_{i}.jpg"; fetch_picture(prompt, img)
-        wav = WORK / f"voice_{i}.wav"; d = voice.speak(line, wav)
-        seconds = d + 1.0
-        clip = WORK / f"clip_{i}.mp4"; scene_clip(img, seconds, i, clip)
-        cap = WORK / f"cap_{i}.png"; wc.caption(line, cap)
-        start = t + 0.4
-        captions.append((cap, start, start + d))
-        clips.append(clip); durs.append(seconds)
-        t += seconds - XF
-    total = t + XF
-    # cross-fade scenes together
-    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
-    for c in clips: cmd += ["-i", c]
-    fc, prev, off = "", "0:v", 0.0
-    for i in range(1, len(clips)):
-        off += durs[i - 1] - XF
-        fc += f"[{prev}][{i}:v]xfade=transition=fade:duration={XF}:offset={off:.2f}[x{i}];"
-        prev = f"x{i}"
-    silent = WORK / "scenes.mp4"
-    cmd += ["-filter_complex", fc.rstrip(";"), "-map", f"[{prev}]", "-c:v", "libx264", "-preset", "veryfast",
-            "-crf", "18", "-pix_fmt", "yuv420p", silent]
-    run(cmd)
-    # narration track: each line placed at its scene start
+    LEAD, TAIL = 0.5, 0.8
+    secs, cmd, mix = [], ["ffmpeg", "-y", "-loglevel", "error"], ""
+    t = 0.0
+    for i, (_, _, line) in enumerate(cn.SCRIPT):
+        wav = WORK / f"voice_{i}.wav"
+        try:
+            voice.speak(line, wav)
+        except RuntimeError as exc:      # speak() rejects lines under 3 s; a short line is fine here
+            if not wav.exists() or duration(wav) < 1.2:
+                raise
+            print(f"Short line accepted: {exc}", flush=True)
+        d = duration(wav)
+        print(f"Scene {i+1}: voice {d:.1f}s", flush=True)
+        ms = int((t + LEAD) * 1000)
+        cmd += ["-i", wav]; mix += f"[{i}:a]aresample=44100,adelay={ms}[a{i}];"
+        secs.append(max(4.0, LEAD + d + TAIL)); t += secs[-1]
+    cn.set_durations(secs)
+    n = len(secs)
     narr = WORK / "narration.wav"
-    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
-    for i in range(len(clips)): cmd += ["-i", WORK / f"voice_{i}.wav"]
-    mix = "".join(f"[{i}:a]adelay={int(captions[i][1]*1000)}|{int(captions[i][1]*1000)}[a{i}];" for i in range(len(clips)))
-    mix += "".join(f"[a{i}]" for i in range(len(clips))) + f"amix=inputs={len(clips)}:normalize=0[out]"
-    run(cmd + ["-filter_complex", mix, "-map", "[out]", "-t", f"{total:.2f}", narr])
-    # music bed (repo music if present, else soft pad)
-    music_files = list((HERE / "assets" / "music").glob("*.mp3"))
-    music = WORK / "music.wav"
-    if music_files:
-        run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", random.choice(music_files),
-             "-t", f"{total:.2f}", "-af", "volume=0.14,afade=t=in:d=2", music])
-    else:
-        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.012",
-             "-t", f"{total:.2f}", "-af", "lowpass=f=500,afade=t=in:d=2", music])
-    # captions, label, outro and final mix
-    label = WORK / "label.png"; wc.intro_label(story["label"], label)
-    end = WORK / "outro.png"; wc.outro(end)
+    mix += "".join(f"[a{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0,apad[out]"
+    run(cmd + ["-filter_complex", mix, "-map", "[out]", "-t", f"{cn.DUR:.2f}", narr])
+    music = WORK / "music.wav"; cn.music(str(music))
     out = WORK / "bible_cartoon.mp4"
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", narr, "-i", music, "-i", label]
-    for c, _, _ in captions: cmd += ["-i", c]
-    cmd += ["-i", end]
-    fc = "[0:v][3:v]overlay=enable='lt(t,4)'[v0]"
-    for i, (_, a, b) in enumerate(captions):
-        fc += f";[v{i}][{4+i}:v]overlay=enable='between(t,{a:.2f},{b:.2f})'[v{i+1}]"
-    n = len(captions)
-    fc += f";[v{n}][{4+n}:v]overlay=enable='gt(t,{total-2.2:.2f})'[vout]"
-    fc += ";[1:a]volume=1.0[n];[2:a]volume=0.9[m];[n][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5[aout]"
-    run(cmd + ["-filter_complex", fc, "-map", "[vout]", "-map", "[aout]", "-t", f"{total:.2f}", "-c:v", "libx264",
-               "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", out])
-    print(f"VIDEO READY: {out} ({total:.1f}s)", flush=True)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{cn.W}x{cn.H}",
+           "-r", str(cn.FPS), "-i", "-", "-i", str(narr), "-i", str(music), "-filter_complex",
+           "[2:a]volume=0.35[m];[1:a][m]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5[a]",
+           "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-ar", "44100", "-b:a", "160k", "-t", f"{cn.DUR:.2f}", str(out)]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for k in range(int(cn.DUR * cn.FPS)):
+        p.stdin.write(cn.frame_at(k / cn.FPS).tobytes())
+    p.stdin.close()
+    if p.wait() != 0:
+        raise RuntimeError("ffmpeg failed while encoding the cartoon")
+    print(f"VIDEO READY: {out} ({cn.DUR:.1f}s)", flush=True)
     return out
 
 
