@@ -17,7 +17,8 @@
     "Quiet Morning Grace",
     "Morning Light on Your Path",
     "Quiet Morning Comfort",
-    "Gentle Morning Blessing"
+    "Gentle Morning Blessing",
+    "Trust in God 20261225"
   ],
   "keys": [
     "1438",
@@ -37,7 +38,8 @@
     "375",
     "305",
     "46",
-    "4610"
+    "4610",
+    "fallback-blessing-20261225"
   ],
   "story_index": 0
 }
