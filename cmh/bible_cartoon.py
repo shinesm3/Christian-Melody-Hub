@@ -63,26 +63,29 @@ def duration(path):
 
 
 def fetch_picture(prompt, out):
+    """Same free settings as the working Bible Mystery images: model flux, no paid 'enhance', <=1024 px."""
     key = os.environ.get("POLLINATIONS_API_KEY", "").strip()
-    headers = {"Authorization": "Bearer " + key} if key else {}
     url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(STYLE + prompt)
-    for attempt in range(1, 5):
+    for attempt in range(1, 7):
+        headers = {"Authorization": "Bearer " + key} if key and attempt % 2 == 1 else {}
         try:
-            r = requests.get(url, params={"width": 1080, "height": 1920, "seed": random.randint(1, 10**7),
-                                          "nologo": "true", "model": "flux", "enhance": "true"},
-                             headers=headers, timeout=240)
-            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image"):
+            r = requests.get(url, params={"width": 576, "height": 1024, "seed": random.randint(1, 10**7),
+                                          "nologo": "true", "model": "flux"}, headers=headers, timeout=240)
+            ok_type = r.headers.get("content-type", "").startswith("image")
+            if r.status_code == 200 and ok_type:
                 im = Image.open(BytesIO(r.content)).convert("RGB")
-                if im.width >= 700:
+                if im.width >= 400:
                     s = max(W / im.width, H / im.height)
                     im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
                     l, t = (im.width - W) // 2, (im.height - H) // 2
                     im.crop((l, t, l + W, t + H)).save(out, quality=95)
                     return out
-            print(f"Picture attempt {attempt}: HTTP {r.status_code}", flush=True)
+                print(f"Picture attempt {attempt}: image too small ({im.width}x{im.height})", flush=True)
+            else:
+                print(f"Picture attempt {attempt}: HTTP {r.status_code} {r.headers.get('content-type','')}", flush=True)
         except Exception as exc:
             print(f"Picture attempt {attempt} failed: {exc}", flush=True)
-        time.sleep(10 * attempt)
+        time.sleep(8 * attempt)
     raise RuntimeError("Could not generate the scene picture: " + prompt[:60])
 
 
