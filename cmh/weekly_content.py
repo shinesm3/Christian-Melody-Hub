@@ -120,6 +120,8 @@ def create_text(kind, st):
 
     recent_titles = [str(x).lower() for x in st.get("titles", [])]
     recent_keys = set(str(x) for x in st.get("keys", []))
+    recent_refs = [str(x) for x in st.get("references", [])][-30:]
+    duplicate_fallback = None  # last valid script that only failed the duplicate check
 
     for attempt in range(4):
         try:
@@ -130,6 +132,7 @@ The first sentence must be a short, direct hook (max 6 words) that speaks to the
 Do not promise healing, wealth or guaranteed outcomes. Do not copy a published Bible translation or hymn; use your own wording.
 For verse/fact, provide a precise Bible reference and do not invent facts. For story, stay within the cited story.
 Avoid these recent titles: {st['titles'][-30:]}
+Avoid these recently used Bible references and choose a different passage: {recent_refs}
 Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam narration", "reference":"Bible reference or empty", "image":"English cinematic vertical image prompt, no words or watermark", "hashtags":["tag1","tag2","tag3"] }}""")
         except Exception as exc:
             print(f"Text generation attempt {attempt + 1} failed: {exc}", flush=True)
@@ -149,14 +152,25 @@ Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam na
         if kind in ("verse", "fact") and not reference:
             print("Reference missing; retrying.", flush=True)
             continue
-        key = re.sub(r"[^a-z0-9]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
+        # Keep Malayalam book names in the key so Psalm 4:8 and Proverbs 4:8 do not collide.
+        key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
         if key in recent_keys or title.lower() in recent_titles:
             print("Duplicate detected; retrying.", flush=True)
+            duplicate_fallback = (c, narration, title, reference, key)
             continue
         if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
             narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
         c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
         print(f"AI script accepted on attempt {attempt + 1}.", flush=True)
+        return c
+
+    if duplicate_fallback:
+        # A repeated passage is better than a missed daily upload.
+        c, narration, title, reference, key = duplicate_fallback
+        if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
+            narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
+        c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
+        print("Only repeated scripts were generated; using the last valid one.", flush=True)
         return c
 
     if kind != "blessing":
@@ -379,6 +393,8 @@ def main():
     # Save state only after a successful upload, with a unique run marker.
     st["titles"]=(st["titles"]+[content["title_en"]])[-300:]
     st["keys"]=(st["keys"]+[content["key"]])[-1000:]
+    if content.get("reference"):
+        st["references"]=(st.get("references",[])+[content["reference"]])[-100:]
     if kind in ("story", "christmas"): st["story_index"] += 1
     tmp=STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(st,ensure_ascii=False,indent=2),encoding="utf-8")
