@@ -66,6 +66,31 @@ def token_key(text):
     return frozenset(w for w in re.findall(r"[a-z]+", t) if w not in _NOISE)
 
 
+def town_words(text):
+    """Town words after the comma of a title: 'St. Antony's Church, Kodanad' -> {'kodanad'}."""
+    after = re.sub(r"\(.*?\)", "", text).partition(",")[2].lower()
+    return {w for w in re.findall(r"[a-z]{3,}", after)} - {"kerala", "india", "district"}
+
+
+def already_listed(title, churches):
+    """True when this article is a church we already have. Same name in a DIFFERENT town is a different church."""
+    url = ("https://en.wikipedia.org/wiki/" + title.replace(" ", "_")).lower()
+    tokens, town = token_key(title), town_words(title)
+    for c in churches:
+        for src in c.get("sources", []):
+            if src.get("url", "").lower() == url:
+                return True
+        names = [c["name"]] + [x["title"].replace("Wikipedia - ", "") for x in c.get("sources", []) if x.get("title", "").startswith("Wikipedia - ")]
+        if not any(name_key(title) == name_key(n) or (tokens and tokens == token_key(n)) for n in names):
+            continue
+        other = set().union(*(town_words(n) for n in names))
+        if not c.get("auto"):
+            other |= town_words("," + c.get("location", ""))
+        if not town or not other or town & other:
+            return True
+    return False
+
+
 def unused_count(bank, state):
     used = set(state.get("uploaded_church_ids", []))
     n = 0
@@ -159,14 +184,12 @@ def pick_photos(page, title, want=4):
     return good
 
 
-def build_record(title, cat, page, existing_keys, existing_ids, existing_names=()):
-    name = re.sub(r",.*$", "", re.sub(r"\s*\(.*?\)\s*$", "", title)).strip()
-    rid = slug(name)
-    if not rid or rid in existing_ids or name_key(name) in existing_keys:
+def build_record(title, cat, page, churches):
+    full = re.sub(r"\s*\(.*?\)\s*$", "", title).strip()      # name with its town
+    name = re.sub(r",.*$", "", full).strip()
+    rid = slug(full)
+    if not rid or any(c["id"] == rid for c in churches) or already_listed(title, churches):
         return None, "already in the list"
-    tk = token_key(name)
-    if tk and any(tk == token_key(k) for k in existing_names):
-        return None, "same church as one already in the list"
     if not CHURCH_TITLE.search(title):
         return None, "not a single church article"
     if BAD_TITLE.search(title) or not re.search(r"church|basilica|cathedral|chapel|pally", title + " " + (page.get("extract") or "")[:300], re.I):
@@ -183,10 +206,11 @@ def build_record(title, cat, page, existing_keys, existing_ids, existing_names=(
     photos = pick_photos(page, name)
     if not photos:
         return None, "no licensed exact-church photo"
-    place = place_from_category(cat)
+    district = place_from_category(cat)
+    town = full.partition(",")[2].strip()
     return {
         "id": rid, "approved": True, "auto": True,
-        "name": name, "location": place, "district": place,
+        "name": full, "location": town or district, "district": district,
         "tradition": "Kerala Christian heritage",
         "episode_angle": f"The history of {name}",
         "verified_facts": facts,
@@ -229,9 +253,6 @@ def main():
         print("List is healthy; nothing to add.")
         return
 
-    existing_ids = {c["id"] for c in bank["churches"]}
-    existing_keys = {name_key(c["name"]) for c in bank["churches"]}
-    existing_names = [c["name"] for c in bank["churches"]]
     candidates, seen = [], set()
     for root in ROOT_CATEGORIES:
         try:
@@ -247,11 +268,11 @@ def main():
     for title, cat in sorted(candidates):
         if len(added) >= args.add or checked >= MAX_CANDIDATES_CHECKED:
             break
-        if name_key(title) in existing_keys or slug(re.sub(r",.*$", "", re.sub(r"\(.*?\)", "", title)).strip()) in existing_ids:
+        if already_listed(title, bank["churches"] + added):
             continue
         checked += 1
         try:
-            record, why = build_record(title, cat, fetch_page(title), existing_keys, existing_ids, existing_names)
+            record, why = build_record(title, cat, fetch_page(title), bank["churches"] + added)
         except Exception as exc:
             print(f"skip {title}: {exc}", flush=True)
             continue
@@ -260,9 +281,6 @@ def main():
             continue
         print(f"ADD  {record['id']} | {len(record['verified_facts'])} facts | {len(record['photos'])} photo(s)", flush=True)
         added.append(record)
-        existing_ids.add(record["id"])
-        existing_keys.add(name_key(record["name"]))
-        existing_names.append(record["name"])
 
     if not added:
         print("No new churches qualified in this run.")
