@@ -102,30 +102,54 @@ def scene_clip(img, seconds, index, out):
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out])
 
 
-def build(story):
-    """Animated cartoon: the cloned voice reads each caption, each scene lasts as long as its line."""
-    import cartoon_nativity as cn
+def story_voice(speed):
+    """The same cloned voice, generated at a slower storytelling pace (not stretched afterwards)."""
+    import inspect
+    wc.NFE = int(os.getenv("CARTOON_NFE", "32"))        # finer quality than the daily Shorts
     voice = wc.Voice()
-    LEAD, TAIL = 0.5, 0.8
-    secs, cmd, mix = [], ["ffmpeg", "-y", "-loglevel", "error"], ""
-    t = 0.0
-    for i, (_, _, line) in enumerate(cn.SCRIPT):
-        wav = WORK / f"voice_{i}.wav"
-        try:
-            voice.speak(line, wav)
-        except RuntimeError as exc:      # speak() rejects lines under 3 s; a short line is fine here
-            if not wav.exists() or duration(wav) < 1.2:
-                raise
-            print(f"Short line accepted: {exc}", flush=True)
-        d = duration(wav)
-        print(f"Scene {i+1}: voice {d:.1f}s", flush=True)
-        ms = int((t + LEAD) * 1000)
-        cmd += ["-i", wav]; mix += f"[{i}:a]aresample=44100,adelay={ms}[a{i}];"
-        secs.append(max(4.0, LEAD + d + TAIL)); t += secs[-1]
-    cn.set_durations(secs)
-    n = len(secs)
+    g = inspect.unwrap(type(voice.model).forward).__globals__
+    inner = g["infer_process"]
+    def slower(*args, **kwargs):
+        kwargs["speed"] = speed
+        return inner(*args, **kwargs)
+    g["infer_process"] = slower
+    return voice
+
+
+def say(voice, text, wav):
+    import numpy as np, soundfile as sf
+    a = np.asarray(voice.model(text, ref_audio_path=str(voice.ref), ref_text=voice.ref_text))
+    a = (a.astype(np.float32) / 32768.0 if a.dtype == np.int16 else a.astype(np.float32)).flatten()
+    loud = np.where(np.abs(a) > 0.02 * np.abs(a).max())[0]      # trim silent edges
+    a = a[max(0, loud[0] - 1200): loud[-1] + 2400]
+    a = a * min(0.1 / (np.sqrt(np.mean(a ** 2)) + 1e-9), 0.95 / np.abs(a).max())   # even loudness
+    sf.write(str(wav), a, 24000)
+    return len(a) / 24000
+
+
+def build(story):
+    """Animated cartoon: the cloned voice tells the story and the whole timeline follows the voice."""
+    import cartoon_nativity as cn
+    speed = float(os.getenv("CARTOON_VOICE_SPEED", "0.72"))
+    voice = story_voice(speed)
+    lengths, files = [], []
+    for i, (_, phrases, _) in enumerate(cn.STORY):
+        row = []
+        for k, text in enumerate(phrases):
+            wav = WORK / f"voice_{i}_{k}.wav"; d = say(voice, text, wav)
+            if d < 0.8:
+                raise RuntimeError(f"Voice came out empty for: {text}")
+            letters = sum(1 for ch in text if "\u0d05" <= ch <= "\u0d39" or "\u0d7a" <= ch <= "\u0d7f")
+            print(f"Scene {i+1}.{k+1}: {d:.1f}s, {letters / d:.1f} letters/s", flush=True)
+            row.append(d); files.append((i, k, wav))
+        lengths.append(row)
+    cn.set_voice(lengths)
+    cmd, mix = ["ffmpeg", "-y", "-loglevel", "error"], ""
+    for j, (i, k, wav) in enumerate(files):
+        ms = int((cn.STARTS[i] + cn.TIMES[i][k][0]) * 1000)
+        cmd += ["-i", wav]; mix += f"[{j}:a]aresample=44100,adelay={ms}[a{j}];"
     narr = WORK / "narration.wav"
-    mix += "".join(f"[a{i}]" for i in range(n)) + f"amix=inputs={n}:normalize=0,apad[out]"
+    mix += "".join(f"[a{j}]" for j in range(len(files))) + f"amix=inputs={len(files)}:normalize=0,apad[out]"
     run(cmd + ["-filter_complex", mix, "-map", "[out]", "-t", f"{cn.DUR:.2f}", narr])
     music = WORK / "music.wav"; cn.music(str(music))
     out = WORK / "bible_cartoon.mp4"

@@ -10,24 +10,46 @@ FONT = str(Path(__file__).resolve().parent / "assets" / "fonts" / "CMHMalayalamF
 OUT = sys.argv[1] if len(sys.argv) > 1 else "nativity_anim.mp4"
 S = 1.5  # design units were for 720 wide; scale up to 1080
 
-SCRIPT = [  # (seconds, scene, caption)
-    (5.5, 1, "കൂട്ടുകാരേ, ഒരു ദിവസം മറിയത്തിന്റെ അടുത്ത് ഒരു മാലാഖ വന്നു."),
-    (5.5, 2, "ജോസഫും മറിയവും കുഞ്ഞിക്കഴുതയുമായി ബേത്‌ലഹേമിലേക്ക് യാത്ര പോയി."),
-    (5.0, 3, "എല്ലാ വീടുകളും നിറഞ്ഞിരുന്നു. അവർക്ക് ഒരു കാലിത്തൊഴുത്ത് കിട്ടി."),
-    (6.0, 4, "ആ രാത്രി കുഞ്ഞുയേശു ജനിച്ചു. മറിയം വാവയെ പുൽത്തൊട്ടിയിൽ കിടത്തി."),
-    (5.5, 5, "ഇടയന്മാർക്ക് മാലാഖ സന്തോഷവാർത്ത പറഞ്ഞു. രക്ഷകൻ ജനിച്ചിരിക്കുന്നു!"),
-    (5.0, 6, "ആകാശം നിറയെ മാലാഖമാർ പാടി. ദൈവത്തിന് മഹത്വം!"),
-    (5.5, 7, "ജ്ഞാനികൾ വലിയ നക്ഷത്രത്തെ നോക്കി യാത്ര ചെയ്തു."),
-    (6.5, 8, "അവർ യേശുവിന് സമ്മാനങ്ങൾ കൊടുത്തു. യേശു നമ്മളെ സ്നേഹിക്കുന്നു!"),
+# (scene, spoken phrases, index of the phrase on which the scene's main action starts)
+STORY = [
+    (1, ["കൂട്ടുകാരേ, ഇന്ന് ഞാനൊരു കഥ പറയാം. ഉണ്ണിയേശു ജനിച്ച കഥ!",
+         "പണ്ട് നസറെത്ത് എന്ന ഗ്രാമത്തിൽ മറിയം എന്നൊരു പെൺകുട്ടി ഉണ്ടായിരുന്നു.",
+         "ഒരു ദിവസം ഗബ്രിയേൽ മാലാഖ മറിയത്തിന്റെ അടുത്ത് വന്നു.",
+         "മറിയമേ, പേടിക്കേണ്ട! നിനക്കൊരു മകൻ ജനിക്കും. അവന് യേശു എന്ന് പേരിടണം."], 2),
+    (2, ["പിന്നീട് മറിയവും ജോസഫും ബേത്‌ലഹേമിലേക്ക് യാത്രയായി.",
+         "ദൂരം ഒരുപാട് ഉണ്ടായിരുന്നു. കുഞ്ഞിക്കഴുത മെല്ലെ മെല്ലെ നടന്നു."], 0),
+    (3, ["രാത്രിയായി. ജോസഫ് ഒരു വാതിലിൽ മുട്ടി.",
+         "ഞങ്ങൾക്ക് ഇവിടെ താമസിക്കാൻ സ്ഥലമുണ്ടോ?",
+         "അയ്യോ, ഇവിടെ ഒട്ടും സ്ഥലമില്ലല്ലോ!",
+         "ഒടുവിൽ അവർക്ക് ഒരു കാലിത്തൊഴുത്തിൽ ഇടം കിട്ടി."], 2),
+    (4, ["ആ രാത്രി വലിയൊരു അത്ഭുതം നടന്നു. ഉണ്ണിയേശു ജനിച്ചു!",
+         "മറിയം കുഞ്ഞുവാവയെ തുണിയിൽ പൊതിഞ്ഞ്, പുൽത്തൊട്ടിയിൽ മെല്ലെ കിടത്തി."], 0),
+    (5, ["അടുത്തുള്ള വയലിൽ ഇടയന്മാർ ആടുകളെ കാത്തിരിക്കുകയായിരുന്നു.",
+         "പെട്ടെന്ന് വലിയൊരു വെളിച്ചം! അതാ, ഒരു മാലാഖ!",
+         "പേടിക്കേണ്ട! നിങ്ങൾക്കായി ഒരു രക്ഷകൻ ജനിച്ചിരിക്കുന്നു!"], 1),
+    (6, ["അപ്പോൾ ആകാശം നിറയെ മാലാഖമാർ വന്ന് ദൈവത്തെ സ്തുതിച്ചു.",
+         "ദൈവത്തിന് മഹത്വം! ഭൂമിയിൽ സമാധാനം!"], 0),
+    (7, ["ദൂരെ കിഴക്കുള്ള ജ്ഞാനികൾ ആകാശത്ത് ഒരു പ്രത്യേക നക്ഷത്രം കണ്ടു.",
+         "ആ നക്ഷത്രത്തിന്റെ പിന്നാലെ അവർ ഒരുപാട് ദൂരം യാത്ര ചെയ്തു."], 0),
+    (8, ["ഒടുവിൽ അവർ ഉണ്ണിയേശുവിനെ കണ്ടു.",
+         "പൊന്നും കുന്തുരുക്കവും മീറയും അവർ സമ്മാനമായി നൽകി.",
+         "കൂട്ടുകാരേ, യേശു നമ്മളെ എല്ലാവരെയും ഒരുപാട് സ്നേഹിക്കുന്നു.",
+         "എല്ലാവർക്കും ക്രിസ്മസ് ആശംസകൾ!"], 0),
 ]
-STARTS = np.cumsum([0] + [s[0] for s in SCRIPT])
-DUR = float(STARTS[-1])
+LEAD, GAP, TAIL = 0.6, 0.5, 0.9     # pause before, between and after the phrases of a scene
 
-def set_durations(seconds):
-    """Make every scene last as long as its spoken line."""
-    global SCRIPT, STARTS, DUR
-    SCRIPT = [(d, sc, text) for d, (_, sc, text) in zip(seconds, SCRIPT)]
-    STARTS = np.cumsum([0] + [x[0] for x in SCRIPT]); DUR = float(STARTS[-1])
+def set_voice(lengths):
+    """lengths[scene][phrase] = seconds of speech. Builds the whole timeline from the voice."""
+    global TIMES, DURS, STARTS, DUR
+    TIMES, DURS = [], []
+    for row in lengths:
+        t, times = LEAD, []
+        for d in row:
+            times.append((t, t + d)); t += d + GAP
+        TIMES.append(times); DURS.append(t - GAP + TAIL)
+    STARTS = np.cumsum([0] + DURS); DUR = float(STARTS[-1])
+
+set_voice([[len(x) / 11 for x in ph] for _, ph, _ in STORY])   # estimate, replaced by the real voice
 
 def rgb(h): return tuple(int(h[i:i+2], 16) / 255 for i in (1, 3, 5))
 def ease(t): t = max(0, min(1, t)); return 0.5 - 0.5 * math.cos(math.pi * t)
@@ -273,15 +295,15 @@ def overlay(frame, img, y):
     reg[:] = ((img[:, :, :3].astype(np.uint16) * a + reg.astype(np.uint16) * (255 - a)) // 255).astype(np.uint8)
 
 # ---------- scenes ----------
-def scene(ctx, sc, lt, t, d):
-    p = lt / d
+def scene(ctx, sc, lt, t, d, cue=0.0, speaking=-1):
+    p = lt / d; la = max(0.0, lt - cue)
     if sc == 1:
         night_sky(ctx, t); hills(ctx, rgb("#2E4A3A"), 900, 30, 0)
         house(ctx, 60, 720, 260, 260); house(ctx, 470, 760, 220, 220)
         ctx.set_source_rgb(*rgb("#3E5C3A")); ctx.rectangle(0, 980, 720, 300); ctx.fill()
-        person(ctx, 250, 1100, 1.05, rgb("#E3F2FD"), "mary", t, look=1, surprise=ease((lt - 1.5) / 0.4) * 0.6)
-        ay = -200 + 680 * ease(lt / 2.2)
-        angel(ctx, 500, ay + 10 * math.sin(t * 2), 0.95, t, talk=lt > 2.2)
+        person(ctx, 250, 1100, 1.05, rgb("#E3F2FD"), "mary", t, look=1, surprise=ease((la - 1.0) / 0.4) * 0.6 if speaking < 3 else 0)
+        ay = -260 + 760 * ease(la / 2.2)
+        angel(ctx, 500, ay + 10 * math.sin(t * 2), 0.95, t, talk=speaking == 3)
     elif sc == 2:
         sunset_sky(ctx)
         hills(ctx, rgb("#E0A060"), 820, 40, lt * 20); hills(ctx, rgb("#C98A4A"), 930, 30, lt * 60, 0.012)
@@ -301,14 +323,14 @@ def scene(ctx, sc, lt, t, d):
         night_sky(ctx, t, stars=40)
         house(ctx, 40, 600, 640, 450, col="#D9C29A", door=False, lit=True)
         ctx.set_source_rgb(*rgb("#7A4E2D")); ctx.rectangle(400, 780, 160, 270); ctx.fill()
-        open_ = ease((lt - 1.0) / 0.6)
+        open_ = ease(la / 0.6)
         ctx.set_source_rgb(*rgb("#FFE08A")); ctx.rectangle(400, 780, 160 * open_, 270); ctx.fill()
         ctx.set_source_rgb(*rgb("#3E5C3A")); ctx.rectangle(0, 1050, 720, 230); ctx.fill()
         if open_ > 0.5:
-            person(ctx, 480, 1040, 0.85, rgb("#FFAB91"), "inn", t, talk=lt < 3.2, look=-1,
-                   arm=(2.6 if lt > 3 else 0.3))
-        knock = 1.9 + 0.5 * math.sin(t * 16) if lt < 1.0 else 0.4
-        person(ctx, 240, 1110, 1.0, rgb("#8D6E63"), "joseph", t, look=1, arm=knock, flip=True)
+            person(ctx, 480, 1040, 0.85, rgb("#FFAB91"), "inn", t, talk=speaking == 2, look=-1,
+                   arm=(2.6 if speaking == 3 else 0.3))
+        knock = 1.9 + 0.5 * math.sin(t * 16) if speaking == 0 else 0.4
+        person(ctx, 240, 1110, 1.0, rgb("#8D6E63"), "joseph", t, look=1, arm=knock, talk=speaking == 1)
         person(ctx, 110, 1120, 0.95, rgb("#E3F2FD"), "mary", t, look=1)
     elif sc == 4:
         night_sky(ctx, t, stars=30); big_star(ctx, 360, 300, 22, t)
@@ -323,10 +345,10 @@ def scene(ctx, sc, lt, t, d):
         ctx.set_source_rgb(*rgb("#FF8F00")); ctx.arc(360, 1110, 18 + 4 * math.sin(t * 12), 0, 6.3); ctx.fill()  # campfire
         for i, (sx, sy) in enumerate(((120, 1100), (220, 1150), (560, 1120), (630, 1160), (470, 1170))):
             sheep(ctx, sx, sy, 0.8, t, i)
-        sur = ease((lt - 1.0) / 0.4)
+        sur = ease(la / 0.4) if speaking != 2 else 0
         person(ctx, 250, 1080, 0.9, rgb("#A1887F"), "shepherd", t, look=0.5, surprise=sur, extra="staff")
         person(ctx, 470, 1070, 0.85, rgb("#8D9E70"), "shepherd", t, look=-0.5, surprise=sur)
-        angel(ctx, 360, -150 + 660 * ease(lt / 1.2) + 8 * math.sin(t * 2), 1.0, t, talk=lt > 1.4)
+        angel(ctx, 360, -260 + 770 * ease(la / 1.4) + 8 * math.sin(t * 2), 1.0, t, talk=speaking == 2)
     elif sc == 6:
         night_sky(ctx, t, "#1A237E", "#5C6BC0", 90)
         for i in range(9):
@@ -360,14 +382,17 @@ def scene(ctx, sc, lt, t, d):
             ctx.set_source_rgba(1, 0.95, 0.7, 0.35 * ease((lt - (d - 2.2)) / 0.8)); ctx.paint()
 
 def frame_at(t):
-    i = int(np.searchsorted(STARTS, t, side="right") - 1); i = min(i, len(SCRIPT) - 1)
-    d, sc, text = SCRIPT[i]; lt = t - STARTS[i]
+    i = int(np.searchsorted(STARTS, t, side="right") - 1); i = min(i, len(STORY) - 1)
+    sc, phrases, cue_i = STORY[i]; d = DURS[i]; lt = t - STARTS[i]; times = TIMES[i]
+    speaking = next((k for k, (x, y) in enumerate(times) if x <= lt < y), -1)
+    shown = max([k for k, (x, _) in enumerate(times) if x - 0.15 <= lt], default=0)
+    text = phrases[shown]; cue = times[cue_i][0] if cue_i else 0.0
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); ctx = cairo.Context(surf)
     ctx.scale(S, S)
-    scene(ctx, sc, lt, t, d)
+    scene(ctx, sc, lt, t, d, cue, speaking)
     surf.flush()
     fr = np.frombuffer(surf.get_data(), np.uint8).reshape(H, W, 4)[:, :, [2, 1, 0]].copy()
-    fade = min(1.0, lt / 0.35, (d - lt) / 0.35) if 0 < i < len(SCRIPT) - 1 or lt < 0.35 or (d - lt) < 0.35 else 1.0
+    fade = min(1.0, lt / 0.35, (d - lt) / 0.35) 
     if fade < 1: fr = (fr.astype(np.uint16) * int(255 * max(0, fade)) // 255).astype(np.uint8)
     overlay(fr, title_tag(), 60)
     cap = caption(text); overlay(fr, cap, 190)
