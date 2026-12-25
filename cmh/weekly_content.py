@@ -57,37 +57,33 @@ def state_load():
     return data
 
 def llm(prompt):
-    key = os.getenv("GEMINI_API_KEY", "")
-    models = [x.strip() for x in os.getenv("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.0-flash").split(",") if x.strip()]
-    for model in models:
-        if not key: break
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": key},
-                json={"contents":[{"parts":[{"text":prompt}]}],
-                      "generationConfig":{"responseMimeType":"application/json","temperature":0.75}},
-                timeout=100)
-            if r.ok:
-                obj = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-                return obj[0] if isinstance(obj, list) else obj
-            print("Gemini", model, r.status_code, r.text[:300], flush=True)
-        except Exception as e: print("Gemini error:", e, flush=True)
-    groq = os.getenv("GROQ_API_KEY", "")
-    if groq:
-        r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization":"Bearer "+groq},
-            json={"model":os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),
-                  "messages":[{"role":"user","content":prompt}],
-                  "response_format":{"type":"json_object"}}, timeout=100)
-        r.raise_for_status()
-        return json.loads(r.json()["choices"][0]["message"]["content"])
-    raise RuntimeError("Text generation failed: configure GEMINI_API_KEY or GROQ_API_KEY")
+    import ai_text
+    return ai_text.generate(prompt, temperature=0.8)
+
+# A new verse every day for Night Prayer, so the AI does not keep choosing the same one.
+VERSES = {
+    "prayer": ["Psalm 4:8", "Psalm 121:3-4", "Matthew 11:28", "Psalm 23:1-4", "John 14:27", "Psalm 91:1-2", "Philippians 4:6-7",
+               "Proverbs 3:24", "Isaiah 41:10", "Psalm 46:10", "1 Peter 5:7", "Psalm 63:6-8", "Lamentations 3:22-23", "Psalm 3:5",
+               "Isaiah 26:3", "Psalm 62:1-2", "Exodus 33:14", "Psalm 139:11-12", "Romans 8:38-39", "Psalm 127:2", "Mark 4:39",
+               "Psalm 16:8-9", "Numbers 6:24-26", "Psalm 34:4", "Isaiah 40:31", "Psalm 42:8", "2 Thessalonians 3:16",
+               "Psalm 55:22", "Jeremiah 31:25", "Psalm 141:2", "Deuteronomy 31:8"],
+}
+DEVOTIONAL = ("blessing", "prayer", "christmas", "inspire")
 
 def choose_kind():
     kind = os.getenv("KIND", "blessing").strip().lower()
     if kind not in KINDS: raise ValueError("KIND must be one of: "+", ".join(KINDS))
     return kind
+
+PRAYER_FALLBACKS = [
+    ("Rest in His Peace", "ഇന്ന് നിങ്ങൾ ക്ഷീണിച്ചിരിക്കുകയാണോ? കർത്താവേ, ഈ ദിവസത്തിന്റെ എല്ലാ ഭാരങ്ങളും ഞങ്ങൾ അങ്ങയുടെ കരങ്ങളിൽ സമർപ്പിക്കുന്നു. ഞങ്ങളുടെ മനസ്സിന് ശാന്തിയും ശരീരത്തിന് നല്ല വിശ്രമവും നൽകണമേ. ഈ രാത്രി ഞങ്ങളുടെ ഭവനത്തെ കാത്തുകൊള്ളണമേ. പുതിയ പ്രത്യാശയോടെ ഉണരാൻ കൃപ നൽകണമേ. ആമേൻ.", "quiet moonlit village with warm window lights"),
+    ("Thank You for Today", "ഇന്നത്തെ ദിവസത്തിന് നന്ദി പറയാം. സ്നേഹമുള്ള ദൈവമേ, ഇന്ന് ഞങ്ങളെ നടത്തിയ അങ്ങയുടെ കരുതലിന് നന്ദി. ഞങ്ങൾക്ക് പറ്റിയ തെറ്റുകൾ ക്ഷമിക്കണമേ. മറ്റുള്ളവരോട് ക്ഷമിക്കാനുള്ള മനസ്സും നൽകണമേ. നന്ദി നിറഞ്ഞ ഹൃദയത്തോടെ ഈ രാത്രി ശാന്തമായി ഉറങ്ങാൻ ഞങ്ങളെ സഹായിക്കണമേ. ആമേൻ.", "starry sky over a calm lake"),
+    ("Watch Over My Family", "നിങ്ങളുടെ കുടുംബത്തിനായി പ്രാർത്ഥിക്കാം. കർത്താവേ, ഞങ്ങളുടെ മാതാപിതാക്കളെയും മക്കളെയും പ്രിയപ്പെട്ടവരെയും അങ്ങയുടെ കരങ്ങളിൽ ഏൽപ്പിക്കുന്നു. ദൂരെയുള്ളവർക്കും രോഗികൾക്കും അങ്ങ് കൂട്ടായിരിക്കണമേ. ഞങ്ങളുടെ വീട്ടിൽ സ്നേഹവും ഐക്യവും നിറയ്ക്കണമേ. ഈ രാത്രി സമാധാനത്തിന്റെ രാത്രിയാകട്ടെ. ആമേൻ.", "warm glowing home under a peaceful night sky"),
+    ("When Worry Keeps You Awake", "ആശങ്കകൾ ഉറക്കം കെടുത്തുന്നുവോ? ദൈവമേ, നാളെയെക്കുറിച്ചുള്ള ഭയങ്ങൾ ഞങ്ങൾ അങ്ങയോട് പറയുന്നു. ഞങ്ങൾക്ക് കാണാൻ കഴിയാത്ത വഴിയും അങ്ങ് അറിയുന്നുവല്ലോ. കലങ്ങിയ മനസ്സിനെ ശാന്തമാക്കണമേ. അങ്ങ് കൂടെയുണ്ടെന്ന ഉറപ്പിൽ കണ്ണുകൾ അടയ്ക്കാൻ ഞങ്ങളെ സഹായിക്കണമേ. ആമേൻ.", "soft moonlight through clouds over quiet hills"),
+    ("A Quiet Heart", "ഒരു നിമിഷം ശാന്തമായിരിക്കാം. കർത്താവേ, തിരക്കുകൾ നിറഞ്ഞ ഈ ദിവസം അവസാനിക്കുമ്പോൾ ഞങ്ങൾ അങ്ങയുടെ സന്നിധിയിൽ വരുന്നു. ഞങ്ങളുടെ ചിന്തകളെ നിശ്ശബ്ദമാക്കണമേ. ഒറ്റയ്ക്കാണെന്ന് തോന്നുന്നവർക്ക് അങ്ങയുടെ സാന്നിധ്യം അനുഭവമാകട്ടെ. ഈ രാത്രി അങ്ങയുടെ സമാധാനത്തിൽ ഞങ്ങൾ വിശ്രമിക്കട്ടെ. ആമേൻ.", "single candle glowing beside an open window at night"),
+    ("Strength for Tomorrow", "നാളെ എന്താകുമെന്ന് ഓർക്കുകയാണോ? സ്നേഹപിതാവേ, നാളത്തെ ദിവസവും അങ്ങയുടെ കരങ്ങളിലാണ്. ഞങ്ങൾക്ക് വേണ്ട ശക്തിയും ജ്ഞാനവും നൽകണമേ. ജോലിയിലും പഠനത്തിലും തീരുമാനങ്ങളിലും ഞങ്ങളെ നയിക്കണമേ. ഇന്ന് രാത്രി ഭയമില്ലാതെ വിശ്രമിക്കാൻ കൃപ നൽകണമേ. ആമേൻ.", "mountain valley under bright stars before dawn"),
+    ("Comfort for the Hurting", "ഇന്ന് മനസ്സ് വേദനിക്കുന്നുണ്ടോ? കരുണയുള്ള ദൈവമേ, ആരോടും പറയാത്ത ഞങ്ങളുടെ സങ്കടങ്ങൾ അങ്ങ് അറിയുന്നു. കരയുന്നവർക്ക് ആശ്വാസമാകണമേ. തളർന്ന ഹൃദയങ്ങളെ താങ്ങണമേ. ഈ രാത്രി അങ്ങയുടെ സ്നേഹം ഞങ്ങളെ പൊതിയട്ടെ. പ്രത്യാശയോടെ നാളെ ഉണരാൻ സഹായിക്കണമേ. ആമേൻ.", "gentle golden light breaking through night clouds over the sea"),
+]
 
 def create_text(kind, st):
     label, en, task, low, high = KINDS[kind]
@@ -98,22 +94,30 @@ def create_text(kind, st):
         task += ": " + CHRISTMAS_TOPICS[st["story_index"] % len(CHRISTMAS_TOPICS)]
         task += ". Keep Bible facts exact to the cited passage; Kerala traditions are mentioned only as customs, not as Bible facts. Start with a joyful hook. Title in English must include 'Christmas'"
 
-    recent_titles = [str(x).lower() for x in st.get("titles", [])]
-    recent_keys = set(str(x) for x in st.get("keys", []))
+    window = 45 if kind in DEVOTIONAL else 1000      # a devotional verse or title may return after 45 videos
+    recent_titles = [str(x).lower() for x in st.get("titles", [])[-window:]]
+    recent_keys = set(str(x) for x in st.get("keys", [])[-window:])
+    verses = VERSES.get(kind)
+    offset = len(st.get("keys", []))
+    spare, feedback = None, ""
 
-    for attempt in range(4):
+    import ai_text
+    for attempt in range(8):
+        verse_rule = (f"Base it on {verses[(offset + attempt) % len(verses)]} and give exactly that reference. "
+                      "Write a fresh opening line that fits this verse; do not reuse the example questions above." if verses else "")
         try:
             c = llm(f"""Create a YouTube Short script for {CHANNEL}, a Malayalam Christian channel.
 Series: {en}. Task: {task}.
 Write natural spoken Malayalam in Malayalam script, around {low}-{high} words.
 The first sentence must be a short, direct hook (max 6 words) that speaks to the viewer's heart, for example a gentle question like "നിങ്ങൾ തളർന്നിരിക്കുകയാണോ?" or "ഇന്ന് മനസ്സ് ഭാരപ്പെട്ടിരിക്കുന്നുവോ?". Never start with a greeting or the channel name. Keep it biblically faithful, gentle and accessible.
 Do not promise healing, wealth or guaranteed outcomes. Do not copy a published Bible translation or hymn; use your own wording.
+{verse_rule}{feedback}
 For verse/fact, provide a precise Bible reference and do not invent facts. For story, stay within the cited story.
-Avoid these recent titles: {st['titles'][-30:]}
+Avoid these recent titles: {st['titles'][-window:][-60:]}
 Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam narration", "reference":"Bible reference or empty", "image":"English cinematic vertical image prompt, no words or watermark", "hashtags":["tag1","tag2","tag3"] }}""")
         except Exception as exc:
             print(f"Text generation attempt {attempt + 1} failed: {exc}", flush=True)
-            continue
+            break          # ai_text already waited and retried with every model
 
         if not isinstance(c, dict):
             print("Generated response was not a JSON object; retrying.", flush=True)
@@ -127,18 +131,33 @@ Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam na
         if kind in ("verse", "fact") and not reference:
             print("Reference missing; retrying.", flush=True)
             continue
-        key = re.sub(r"[^a-z0-9]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
-        if key in recent_keys or title.lower() in recent_titles:
-            print("Duplicate detected; retrying.", flush=True)
-            continue
+        key = ai_text.ref_key(reference) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
+        duplicate = key in recent_keys or title.lower() in recent_titles
         if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
             narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
         c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
+        if duplicate:
+            print(f"Repeated title or verse ({title} / {reference}); asking for a different one.", flush=True)
+            feedback = f"\nDo NOT use the title '{title}' or the verse '{reference}' again. Choose a clearly different title."
+            spare = spare or c
+            continue
         print(f"AI script accepted on attempt {attempt + 1}.", flush=True)
         return c
 
+    from datetime import datetime, timezone
+    day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    if spare and kind in DEVOTIONAL:      # newly written text; only its title or verse was used before
+        spare["title_en"] = f"{spare['title_en']} {day}"
+        print("Using the newly written script with a dated title.", flush=True)
+        return spare
+    if kind == "prayer":
+        fallback_title, narration, image = PRAYER_FALLBACKS[offset % len(PRAYER_FALLBACKS)]
+        print("Every AI model failed; using a stored night prayer.", flush=True)
+        return {"title_en": f"{fallback_title} {day}", "narration": narration + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ.", "reference": "",
+                "image": image, "hashtags": ["MalayalamChristian", "NightPrayer", "ChristianMelodyHub"],
+                "key": f"fallback-prayer-{day}"}
     if kind != "blessing":
-        raise RuntimeError(f"Could not generate a valid non-duplicate {kind} script after 4 attempts.")
+        raise RuntimeError(f"Could not generate a valid non-duplicate {kind} script.")
 
     # Reviewed Malayalam fallback scripts keep the daily blessing running if AI validation fails.
     fallbacks = [
@@ -150,8 +169,6 @@ Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam na
         ("Trust in God", "ഇന്ന് എന്ത് സംഭവിക്കുമെന്ന് മുൻകൂട്ടി അറിയാൻ നമുക്ക് കഴിയില്ല. എന്നാൽ ഓരോ ദിവസവും ദൈവത്തിൽ ആശ്രയിച്ച് ആരംഭിക്കാം. ഭയം നിന്റെ തീരുമാനങ്ങളെ നിയന്ത്രിക്കാതിരിക്കട്ടെ. പ്രാർത്ഥനയിലൂടെ മനസ്സിന് ശാന്തി കണ്ടെത്തൂ; ജ്ഞാനത്തോടെ നിന്റെ ഉത്തരവാദിത്തങ്ങൾ നിറവേറ്റൂ. ക്ഷീണിച്ചിരിക്കുന്നവർക്ക് ആശ്വാസവും ആശങ്കപ്പെടുന്നവർക്ക് സമാധാനവും ലഭിക്കട്ടെ. നിന്റെ കുടുംബത്തെ സ്നേഹത്തിലും ഐക്യത്തിലും നയിക്കാൻ ദൈവം സഹായിക്കട്ടെ.", "sunrise illuminating a peaceful mountain landscape"),
         ("Begin with Gratitude", "ഒരു പുതിയ പ്രഭാതം ലഭിച്ചതിന് ആദ്യം നന്ദി പറയാം. നിനക്ക് ലഭിച്ച ചെറിയ അനുഗ്രഹങ്ങൾ പോലും ശ്രദ്ധിക്കൂ. ഇന്നലെ നടന്നതിനെക്കുറിച്ചുള്ള വിഷമം ഇന്നത്തെ സന്തോഷം കവർന്നെടുക്കാൻ അനുവദിക്കരുത്. നിന്റെ ആവശ്യങ്ങൾ ദൈവത്തോട് തുറന്നു പറയൂ; മറ്റുള്ളവരുടെ ആവശ്യങ്ങൾക്കായും പ്രാർത്ഥിക്കൂ. നല്ലത് ചെയ്യാനുള്ള അവസരങ്ങൾ തിരിച്ചറിയാനും സ്നേഹത്തോടെ പ്രതികരിക്കാനും നിനക്ക് മനസ്സ് ലഭിക്കട്ടെ. ഈ ദിവസം സമാധാനവും പ്രത്യാശയും നിറഞ്ഞതാകട്ടെ.", "bright morning sky above a peaceful garden"),
     ]
-    from datetime import datetime, timezone
-    day = datetime.now(timezone.utc).strftime("%Y%m%d")
     fallback_title, narration, image = fallbacks[int(day) % len(fallbacks)]
     title = f"{fallback_title} {day}"
     key = f"fallback-blessing-{day}"
@@ -335,7 +352,14 @@ def upload_unlisted(yt,c,kind,video):
     desc=(f"{en}{reference}\n\n{c['narration']}\n\nOriginal Malayalam devotional content. Narration and artwork are AI-assisted.\n\n#Shorts #MalayalamChristian #ChristianMelodyHub")
     body={"snippet":{"title":f"{c['title_en']} | {en} #Shorts"[:100],"description":desc[:4900],"tags":tags[:15],"categoryId":"22"},
           "status":{"privacyStatus":privacy,"selfDeclaredMadeForKids":False,"containsSyntheticMedia":True}}
-    result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),resumable=True,chunksize=-1)).execute()
+    for attempt in range(1,4):
+        try:
+            result=yt.videos().insert(part="snippet,status",body=body,media_body=MediaFileUpload(str(video),mimetype="video/mp4",resumable=True,chunksize=8*1024*1024)).execute(num_retries=3)
+            break
+        except OSError as exc:
+            print(f"Upload connection problem (attempt {attempt}/3): {exc}",flush=True)
+            if attempt==3: raise
+            time.sleep(20*attempt); yt=youtube()
     print(f"{privacy.upper()} UPLOAD:",f"https://youtu.be/{result['id']}",flush=True)
     if kind in ("blessing", "prayer", "christmas"):
         try:

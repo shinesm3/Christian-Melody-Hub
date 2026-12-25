@@ -87,60 +87,17 @@ Do not invent or describe replacement church pictures. The video will show the a
 
 
 def request_story_json(prompt):
-    last_error = None
-    models = [x.strip() for x in os.getenv(
-        "GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash"
-    ).split(",") if x.strip()]
-    key_value = os.getenv("GEMINI_API_KEY", "").strip()
-    if key_value:
-        for model in models:
-            for attempt in range(2):
-                try:
-                    response = requests.post(
-                        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                        params={"key": key_value},
-                        json={"contents": [{"parts": [{"text": prompt}]}],
-                              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.55}},
-                        timeout=90,
-                    )
-                    if response.ok:
-                        payload = json.loads(response.json()["candidates"][0]["content"]["parts"][0]["text"])
-                        return payload[0] if isinstance(payload, list) else payload
-                    last_error = f"Gemini {model}: HTTP {response.status_code} {response.text[:300]}"
-                    if response.status_code not in (408, 429, 500, 502, 503, 504):
-                        break
-                except (requests.RequestException, KeyError, ValueError, json.JSONDecodeError) as exc:
-                    last_error = f"Gemini {model}: {exc}"
-                if attempt == 0:
-                    import time
-                    time.sleep(5)
-
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    if groq_key:
-        try:
-            response = requests.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {groq_key}"},
-                json={"model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-                      "messages": [{"role": "user", "content": prompt}],
-                      "response_format": {"type": "json_object"},
-                      "max_completion_tokens": 8192, "reasoning_effort": "low"},
-                timeout=90,
-            )
-            response.raise_for_status()
-            return json.loads(response.json()["choices"][0]["message"]["content"])
-        except (requests.RequestException, KeyError, ValueError, json.JSONDecodeError) as exc:
-            last_error = f"Groq: {exc}"
-    raise RuntimeError(f"No story model returned usable JSON. {last_error or 'Set GEMINI_API_KEY or GROQ_API_KEY.'}")
+    import ai_text
+    return ai_text.generate(prompt, temperature=0.55)
 
 
 def generate(church):
     prompt = make_prompt(church)
-    for attempt in range(1, 4):
+    for attempt in range(1, 7):
         item = request_story_json(prompt)
         failures = []
         if not isinstance(item, dict):
-            print(f"Story validation attempt {attempt}/3: invalid response type {type(item).__name__}; retrying.", flush=True)
+            print(f"Story validation attempt {attempt}/6: invalid response type {type(item).__name__}; retrying.", flush=True)
             prompt += "\nReturn a single JSON object, not a list or plain text."
             continue
 
@@ -181,7 +138,7 @@ def generate(church):
             failures.append("required subscribe outro is missing at the end of narration")
 
         print(
-            f"Story validation attempt {attempt}/3: words={word_count}, "
+            f"Story validation attempt {attempt}/6: words={word_count}, "
             f"scenes={scene_count}, failures={'; '.join(failures) if failures else 'none'}",
             flush=True,
         )
@@ -196,7 +153,7 @@ def generate(church):
               "Do not return a separate narration field or subscribe outro; Python adds the outro."
         )
 
-    raise RuntimeError("Story validation failed after three generation attempts; no video was rendered.")
+    raise RuntimeError("Story validation failed after six generation attempts; no video was rendered.")
 
 
 def run(command):

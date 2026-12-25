@@ -25,52 +25,8 @@ def mystery_llm(prompt):
     The Groq call raises max_completion_tokens and lowers reasoning_effort so the JSON
     is not cut off before it finishes (the cause of the run #9 json_validate_failed error).
     """
-    gkey = os.environ.get("GEMINI_API_KEY")
-    for m in bs.MODELS:
-        for _ in range(2):
-            try:
-                r = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{m.strip()}:generateContent",
-                    params={"key": gkey},
-                    json={"contents": [{"parts": [{"text": prompt}]}],
-                          "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}},
-                    timeout=120)
-                if r.status_code == 200:
-                    d = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-                    return d[0] if isinstance(d, list) else d
-                print("Gemini", m, r.status_code, flush=True)
-            except Exception as e:
-                print("Gemini", m, "error:", e, flush=True)
-            time.sleep(8)
-
-    gk = os.environ.get("GROQ_API_KEY")
-    if gk:
-        groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
-        for attempt in range(1, 4):
-            try:
-                r = requests.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {gk}"},
-                    json={"model": groq_model,
-                          "messages": [{"role": "user", "content": prompt}],
-                          "response_format": {"type": "json_object"},
-                          "max_completion_tokens": 8192,
-                          "reasoning_effort": "low"},
-                    timeout=120)
-                if r.status_code != 200:
-                    print("Groq", groq_model, r.status_code, r.text[:500], flush=True)
-                    if r.status_code not in (408, 429, 500, 502, 503, 504):
-                        break
-                    if attempt < 3:
-                        time.sleep(5 * attempt)
-                        continue
-                    break
-                return json.loads(r.json()["choices"][0]["message"]["content"])
-            except Exception as e:
-                print("Groq attempt %d/3 error:" % attempt, e, flush=True)
-                if attempt < 3:
-                    time.sleep(5 * attempt)
-    raise RuntimeError("All text models failed for Bible Mystery generation. Nothing uploaded.")
+    import ai_text
+    return ai_text.generate(prompt, temperature=0.9)
 
 def generate_episode(state):
     history = state["episodes"][-HISTORY_LIMIT:]
@@ -110,6 +66,7 @@ Return JSON only:
 Each scene narration must be a contiguous part of the full narration, in order. Three scene narrations together must equal narration exactly.
 For every scene image, write a detailed, scene-specific English visual prompt: show the actual biblical person or event being narrated, the correct ancient setting, period-appropriate clothing and props, meaningful action, and a distinct camera composition. Avoid generic empty corridors, random silhouettes, unrelated people, repeated backgrounds, modern objects, text, logos, and watermarks. Use cinematic historical-drama realism with natural faces, rich but believable colors, visible subject detail, balanced exposure, soft volumetric light, and a clear focal subject.
 """
+    import ai_text
     for attempt in range(8):
         c = mystery_llm(prompt)
         if not isinstance(c, dict):
@@ -143,13 +100,13 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             words = [w for w in re.sub(r"[^ഀ-ൿ\s‍‌]", " ", narration).split() if "രഹസ്യ" not in w]
             title = " ".join(words[:6]) + "?"
             print(f"Using a title from the opening words instead: {title}", flush=True)
-        ref_key = re.sub(r"[^a-z0-9]", "", reference.lower())
+        ref_key = ai_text.ref_key(reference)
         topic_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", topic.lower())
         title_key = re.sub(r"[^a-z0-9ഀ-ൿ]", "", title.lower())
         recent = state["episodes"][-HISTORY_LIMIT:]
         duplicate = False
         for old in recent:
-            old_ref = re.sub(r"[^a-z0-9]", "", old.get("reference", "").lower())
+            old_ref = ai_text.ref_key(old.get("reference", ""))
             old_topic = re.sub(r"[^a-z0-9ഀ-ൿ]", "", old.get("topic", "").lower())
             old_title = re.sub(r"[^a-z0-9ഀ-ൿ]", "", old.get("title_ml", "").lower())
             if ref_key and ref_key == old_ref or topic_key and topic_key == old_topic or title_key and title_key == old_title:
