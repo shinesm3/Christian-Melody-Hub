@@ -56,32 +56,52 @@ def state_load():
     data.setdefault("story_index", 0)
     return data
 
+GROQ_FALLBACK_MODEL = "openai/gpt-oss-120b"
+
 def llm(prompt):
     key = os.getenv("GEMINI_API_KEY", "")
-    models = [x.strip() for x in os.getenv("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.0-flash").split(",") if x.strip()]
+    models = [x.strip() for x in os.getenv(
+        "GEMINI_MODELS", "gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash").split(",") if x.strip()]
     for model in models:
         if not key: break
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": key},
-                json={"contents":[{"parts":[{"text":prompt}]}],
-                      "generationConfig":{"responseMimeType":"application/json","temperature":0.75}},
-                timeout=100)
-            if r.ok:
-                obj = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
-                return obj[0] if isinstance(obj, list) else obj
-            print("Gemini", model, r.status_code, r.text[:300], flush=True)
-        except Exception as e: print("Gemini error:", e, flush=True)
+        for tries in range(2):
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    params={"key": key},
+                    json={"contents":[{"parts":[{"text":prompt}]}],
+                          "generationConfig":{"responseMimeType":"application/json","temperature":0.75}},
+                    timeout=100)
+                if r.ok:
+                    obj = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+                    return obj[0] if isinstance(obj, list) else obj
+                print("Gemini", model, r.status_code, r.text[:300], flush=True)
+                if r.status_code not in (429, 500, 503) or tries:
+                    break
+                time.sleep(8)
+            except Exception as e:
+                print("Gemini error:", e, flush=True)
+                break
     groq = os.getenv("GROQ_API_KEY", "")
     if groq:
-        r = requests.post("https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization":"Bearer "+groq},
-            json={"model":os.getenv("GROQ_MODEL","llama-3.3-70b-versatile"),
-                  "messages":[{"role":"user","content":prompt}],
-                  "response_format":{"type":"json_object"}}, timeout=100)
-        r.raise_for_status()
-        return json.loads(r.json()["choices"][0]["message"]["content"])
+        # Try the configured Groq model first, then a model that is known to work,
+        # so a retired GROQ_MODEL (for example llama-3.3-70b-versatile) is not fatal.
+        groq_models = []
+        for m in (os.getenv("GROQ_MODEL", "").strip(), GROQ_FALLBACK_MODEL):
+            if m and m not in groq_models: groq_models.append(m)
+        for model in groq_models:
+            try:
+                r = requests.post("https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization":"Bearer "+groq},
+                    json={"model":model,
+                          "messages":[{"role":"user","content":prompt}],
+                          "response_format":{"type":"json_object"}}, timeout=100)
+                if r.ok:
+                    return json.loads(r.json()["choices"][0]["message"]["content"])
+                print("Groq", model, r.status_code, r.text[:300], flush=True)
+            except Exception as e:
+                print("Groq", model, "error:", e, flush=True)
+        raise RuntimeError("All Gemini and Groq models failed")
     raise RuntimeError("Text generation failed: configure GEMINI_API_KEY or GROQ_API_KEY")
 
 def choose_kind():
@@ -100,6 +120,8 @@ def create_text(kind, st):
 
     recent_titles = [str(x).lower() for x in st.get("titles", [])]
     recent_keys = set(str(x) for x in st.get("keys", []))
+    recent_refs = [str(x) for x in st.get("references", [])][-30:]
+    duplicate_fallback = None  # last valid script that only failed the duplicate check
 
     for attempt in range(4):
         try:
@@ -110,9 +132,12 @@ The first sentence must be a short, direct hook (max 6 words) that speaks to the
 Do not promise healing, wealth or guaranteed outcomes. Do not copy a published Bible translation or hymn; use your own wording.
 For verse/fact, provide a precise Bible reference and do not invent facts. For story, stay within the cited story.
 Avoid these recent titles: {st['titles'][-30:]}
+Avoid these recently used Bible references and choose a different passage: {recent_refs}
 Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam narration", "reference":"Bible reference or empty", "image":"English cinematic vertical image prompt, no words or watermark", "hashtags":["tag1","tag2","tag3"] }}""")
         except Exception as exc:
             print(f"Text generation attempt {attempt + 1} failed: {exc}", flush=True)
+            if attempt < 3:
+                time.sleep(20 * (attempt + 1))  # give a busy model time to recover
             continue
 
         if not isinstance(c, dict):
@@ -127,14 +152,25 @@ Return JSON only: {{ "title_en":"short English title", "narration":"Malayalam na
         if kind in ("verse", "fact") and not reference:
             print("Reference missing; retrying.", flush=True)
             continue
-        key = re.sub(r"[^a-z0-9]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
+        # Keep Malayalam book names in the key so Psalm 4:8 and Proverbs 4:8 do not collide.
+        key = re.sub(r"[^a-z0-9\u0d00-\u0d7f]", "", reference.lower()) if reference else re.sub(r"[^\u0d00-\u0d7f]", "", narration[:100])
         if key in recent_keys or title.lower() in recent_titles:
             print("Duplicate detected; retrying.", flush=True)
+            duplicate_fallback = (c, narration, title, reference, key)
             continue
         if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
             narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
         c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
         print(f"AI script accepted on attempt {attempt + 1}.", flush=True)
+        return c
+
+    if duplicate_fallback:
+        # A repeated passage is better than a missed daily upload.
+        c, narration, title, reference, key = duplicate_fallback
+        if kind in ("blessing", "prayer", "christmas", "inspire", "verse") and "ആമേൻ" not in narration[-60:]:
+            narration = narration.rstrip() + " ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."
+        c.update({"narration": narration, "title_en": title, "reference": reference, "key": key})
+        print("Only repeated scripts were generated; using the last valid one.", flush=True)
         return c
 
     if kind != "blessing":
@@ -357,6 +393,8 @@ def main():
     # Save state only after a successful upload, with a unique run marker.
     st["titles"]=(st["titles"]+[content["title_en"]])[-300:]
     st["keys"]=(st["keys"]+[content["key"]])[-1000:]
+    if content.get("reference"):
+        st["references"]=(st.get("references",[])+[content["reference"]])[-100:]
     if kind in ("story", "christmas"): st["story_index"] += 1
     tmp=STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(st,ensure_ascii=False,indent=2),encoding="utf-8")
