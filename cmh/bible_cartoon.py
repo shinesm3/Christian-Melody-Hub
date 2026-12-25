@@ -21,33 +21,33 @@ import weekly_content as wc  # Voice, caption(), outro(), youtube(): same voice 
 W, H, FPS = 1080, 1920, 30
 WORK = Path("work_bible_cartoon"); WORK.mkdir(exist_ok=True)
 STATE = HERE / "bible_cartoon_state.json"
-STYLE = ("3D animated movie still in the style of a modern family animation film, adorable expressive cartoon "
-         "characters with big eyes, soft cinematic lighting, warm glowing colors, highly detailed, smooth shading, "
-         "ultra HD, vertical 9:16 composition, biblical setting, no text, no watermark, ")
+STYLE = ("cute children's 3D cartoon movie still, kids animation film style, adorable round friendly characters with "
+         "big sparkling eyes and gentle smiles, bright cheerful colors, soft warm lighting, clean simple background, "
+         "highly detailed, ultra HD, vertical 9:16 composition, child-friendly biblical story, no text, no watermark, ")
 
 STORIES = [
     {
         "id": "nativity",
-        "title": "ഉണ്ണിയേശുവിന്റെ ജനനം | The Birth of Jesus | Bible Cartoon #Shorts",
-        "label": "ബൈബിൾ കഥ",
+        "title": "ഉണ്ണിയേശു ജനിച്ച കഥ | കുട്ടി ബൈബിൾ കഥകൾ | Kids Bible Story #Shorts",
+        "label": "കുട്ടി ബൈബിൾ കഥകൾ",
         "reference": "ലൂക്കോസ് 1–2, മത്തായി 2",
         "scenes": [
-            ("young Mary in a simple blue robe in a small house in Nazareth, a radiant angel Gabriel with white wings appearing in golden light",
-             "നസറെത്തിൽ, ഗബ്രിയേൽ ദൂതൻ മറിയത്തിന് പ്രത്യക്ഷനായി. നീ ദൈവപുത്രന്റെ അമ്മയാകും, എന്ന് ദൂതൻ പറഞ്ഞു."),
-            ("Joseph leading a donkey carrying Mary along a desert road at sunset toward the town of Bethlehem",
-             "ജോസഫും മറിയവും ദീർഘദൂരം യാത്ര ചെയ്ത് ബേത്‌ലഹേമിൽ എത്തി."),
-            ("Joseph knocking at a crowded inn door at night, the innkeeper shaking his head kindly, lanterns glowing",
-             "പക്ഷേ സത്രത്തിൽ അവർക്ക് ഇടം കിട്ടിയില്ല."),
-            ("inside a cozy stable at night, Mary holding baby Jesus wrapped in cloth beside a wooden manger, Joseph smiling, animals around, warm light",
-             "ഒരു കാലിത്തൊഴുത്തിൽ ഉണ്ണിയേശു ജനിച്ചു. മറിയം അവനെ ശീലകളിൽ പൊതിഞ്ഞ് പുൽത്തൊട്ടിയിൽ കിടത്തി."),
-            ("shepherds with sheep on a hillside at night looking up amazed at a shining angel in the starry sky",
-             "വയലിൽ ആടുകളെ കാത്തിരുന്ന ഇടയന്മാർക്ക് ദൂതൻ പ്രത്യക്ഷനായി. ഭയപ്പെടേണ്ട, ഇന്ന് നിങ്ങൾക്കായി ഒരു രക്ഷിതാവ് ജനിച്ചിരിക്കുന്നു."),
-            ("a great choir of glowing angels filling the night sky above Bethlehem, golden light rays",
-             "അത്യുന്നതങ്ങളിൽ ദൈവത്തിന് മഹത്വം, ഭൂമിയിൽ സമാധാനം, എന്ന് ദൂതസംഘം പാടി."),
-            ("three wise men in rich colorful robes on camels following a bright shining star across the desert at night",
-             "കിഴക്കുനിന്ന് ജ്ഞാനികൾ നക്ഷത്രത്തെ പിന്തുടർന്ന് വന്ന് ഉണ്ണിയേശുവിനെ ആരാധിച്ചു."),
-            ("the wise men kneeling and offering gold, frankincense and myrrh to young Jesus with Mary in a warm glowing room",
-             "അവർ പൊന്നും കുന്തുരുക്കവും മീറയും കാഴ്ചവെച്ചു. ഉണ്ണിയേശുവിന്റെ സമാധാനം നിങ്ങളുടെ ഭവനത്തിൽ നിറയട്ടെ. ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."),
+            ("cute young Mary smiling in a small cozy house in Nazareth, a friendly glowing angel with soft white wings waving hello",
+             "കൂട്ടുകാരേ, ഒരു ദിവസം നസറെത്തിൽ മറിയത്തിന്റെ അടുത്ത് ഒരു മാലാഖ വന്നു. നിനക്ക് ഒരു കുഞ്ഞുവാവ ജനിക്കും, അവന്റെ പേര് യേശു, എന്ന് മാലാഖ പറഞ്ഞു."),
+            ("cute Joseph walking with a fluffy little donkey carrying Mary along a road toward a small town at sunset",
+             "ജോസഫും മറിയവും ഒരു കുഞ്ഞിക്കഴുതയുമായി ബേത്‌ലഹേമിലേക്ക് ദൂരെ യാത്ര പോയി."),
+            ("cute Joseph knocking at a busy little inn at night, a kind innkeeper pointing to a cozy stable, lanterns glowing",
+             "അവിടെ എല്ലാ വീടുകളും നിറഞ്ഞിരുന്നു. അവർക്ക് ഒരു കാലിത്തൊഴുത്തിൽ ഇടം കിട്ടി."),
+            ("cozy stable at night, cute Mary holding tiny baby Jesus wrapped in a soft cloth beside a wooden manger, smiling Joseph, cute sheep, cow and donkey watching, warm golden light",
+             "ആ രാത്രി കുഞ്ഞുയേശു ജനിച്ചു. മറിയം വാവയെ തുണിയിൽ പൊതിഞ്ഞ് പുൽത്തൊട്ടിയിൽ കിടത്തി."),
+            ("cute shepherd boys with fluffy sheep on a green hill at night, looking up surprised and happy at a friendly glowing angel in the starry sky",
+             "വയലിൽ ആടുകളെ നോക്കിയിരുന്ന ഇടയന്മാർക്ക് മാലാഖ വന്ന് സന്തോഷവാർത്ത പറഞ്ഞു. പേടിക്കേണ്ട, രക്ഷകൻ ജനിച്ചിരിക്കുന്നു!"),
+            ("many cute little angels singing happily in the night sky above a small town, golden sparkles and stars",
+             "അപ്പോൾ ആകാശം നിറയെ മാലാഖമാർ വന്ന് പാട്ടുപാടി. ദൈവത്തിന് മഹത്വം, ഭൂമിയിൽ സമാധാനം!"),
+            ("three cute wise men in colorful robes riding friendly camels, following a big bright star across the desert at night",
+             "ദൂരെ നിന്ന് ജ്ഞാനികൾ ഒരു വലിയ നക്ഷത്രത്തെ നോക്കി യാത്ര ചെയ്ത് യേശുവിനെ കാണാൻ വന്നു."),
+            ("three cute wise men kneeling and giving shiny gifts of gold, frankincense and myrrh to little Jesus on Mary's lap, everyone smiling, warm light",
+             "അവർ യേശുവിന് പൊന്നും കുന്തുരുക്കവും മീറയും സമ്മാനമായി കൊടുത്തു. കൂട്ടുകാരേ, യേശു നമ്മളെ എല്ലാവരെയും സ്നേഹിക്കുന്നു. ആമേൻ എന്ന് കമന്റ് ചെയ്യൂ."),
         ],
     },
 ]
@@ -171,7 +171,7 @@ def upload(story, video, privacy):
             "Original Malayalam Bible cartoon. Narration and artwork are AI-assisted.\n"
             "#Shorts #BibleStory #MalayalamChristian #ChristianMelodyHub")
     body = {"snippet": {"title": story["title"][:100], "description": desc, "categoryId": "22",
-                        "tags": ["Bible Story", "Malayalam Bible", "Bible Cartoon", "Christian Melody Hub", "Shorts"]},
+                        "tags": ["Kids Bible Story", "കുട്ടി ബൈബിൾ കഥകൾ", "Malayalam Bible Story", "Bible Cartoon", "Christian Melody Hub", "Shorts"]},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
     from googleapiclient.http import MediaFileUpload
     for attempt in range(1, 4):
