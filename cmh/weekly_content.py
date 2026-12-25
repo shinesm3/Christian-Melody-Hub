@@ -103,7 +103,8 @@ def create_text(kind, st):
 
     import ai_text
     for attempt in range(8):
-        verse_rule = (f"Base it on {verses[(offset + attempt) % len(verses)]} and give exactly that reference." if verses else "")
+        verse_rule = (f"Base it on {verses[(offset + attempt) % len(verses)]} and give exactly that reference. "
+                      "Write a fresh opening line that fits this verse; do not reuse the example questions above." if verses else "")
         try:
             c = llm(f"""Create a YouTube Short script for {CHANNEL}, a Malayalam Christian channel.
 Series: {en}. Task: {task}.
