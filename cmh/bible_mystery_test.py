@@ -110,10 +110,10 @@ Return JSON only:
 Each scene narration must be a contiguous part of the full narration, in order. Three scene narrations together must equal narration exactly.
 For every scene image, write a detailed, scene-specific English visual prompt: show the actual biblical person or event being narrated, the correct ancient setting, period-appropriate clothing and props, meaningful action, and a distinct camera composition. Avoid generic empty corridors, random silhouettes, unrelated people, repeated backgrounds, modern objects, text, logos, and watermarks. Use cinematic historical-drama realism with natural faces, rich but believable colors, visible subject detail, balanced exposure, soft volumetric light, and a clear focal subject.
 """
-    for attempt in range(5):
+    for attempt in range(8):
         c = mystery_llm(prompt)
         if not isinstance(c, dict):
-            print(f"Attempt {attempt+1}/5 rejected: model did not return a JSON object.", flush=True)
+            print(f"Attempt {attempt+1}/8 rejected: model did not return a JSON object.", flush=True)
             continue
         topic = str(c.get("topic", "")).strip()
         title = str(c.get("title_ml", "")).strip()
@@ -122,21 +122,22 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
         narration = str(c.get("narration", "")).strip()
         scenes = c.get("scenes", [])
         if not (isinstance(scenes, list) and len(scenes) == 3 and all(isinstance(s, dict) for s in scenes)):
-            print(f"Attempt {attempt+1}/5 rejected: need exactly 3 scenes.", flush=True)
+            print(f"Attempt {attempt+1}/8 rejected: need exactly 3 scenes.", flush=True)
             continue
         if not all(re.search(r"[ഀ-ൿ]", str(s.get("narration", ""))) and s.get("image") for s in scenes):
-            print(f"Attempt {attempt+1}/5 rejected: a scene is missing Malayalam narration or an image prompt.", flush=True)
+            print(f"Attempt {attempt+1}/8 rejected: a scene is missing Malayalam narration or an image prompt.", flush=True)
             continue
         # Use the three scene narrations as the full script, so they always match exactly.
         narration = " ".join(str(s["narration"]).strip() for s in scenes)
-        if not (topic and title and reference and answer and 55 <= len(narration.split()) <= 140):
-            print(f"Attempt {attempt+1}/5 rejected: missing topic/title/reference/answer or "
-                  f"{len(narration.split())} words (need 55-140).", flush=True)
+        if not (topic and title and reference and answer and 38 <= len(narration.split()) <= 140):
+            print(f"Attempt {attempt+1}/8 rejected: missing topic/title/reference/answer or "
+                  f"{len(narration.split())} words (need 38-140).", flush=True)
+            prompt += "\nPrevious answer was too short or incomplete. Write a fuller narration of 45-90 Malayalam words across the three scenes and fill every field."
             continue
         if (len(title) > 55 or re.search(r"രഹസ്യ|മിസ്റ്ററി", title)
-                or not re.fullmatch(r"[ഀ-ൿ\s!?.,:'\-‍‌]+", title)):
+                or not re.fullmatch(r"[ഀ-ൿ0-9\s!?.,:'\-‍‌]+", title)):
             print(f"Title rejected (style rules): {title}", flush=True)
-            if attempt < 4:
+            if attempt < 7:
                 prompt += "\nPrevious title broke the title rules. Write a Malayalam-only title naming the person and event, without രഹസ്യം."
                 continue
             words = [w for w in re.sub(r"[^ഀ-ൿ\s‍‌]", " ", narration).split() if "രഹസ്യ" not in w]
@@ -160,7 +161,7 @@ For every scene image, write a detailed, scene-specific English visual prompt: s
             continue
         c["topic"], c["title_ml"], c["reference"], c["narration"] = topic, title, reference, narration
         return c
-    raise RuntimeError("Could not create a unique, validated Bible Mystery after 5 attempts.")
+    raise RuntimeError("Could not create a unique, validated Bible Mystery after 8 attempts.")
 
 def fetch_mystery_image(prompt, out):
     """Generate premium 9:16 artwork and reject undersized provider responses."""
