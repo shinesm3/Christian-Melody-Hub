@@ -1,108 +1,70 @@
 name: CMH Bible Cartoon
-# Manual: render a Bible cartoon reel. upload=no keeps the video as a download only.
+# Sample branch only: renders the long night prayer. No YouTube secrets and no upload code. Do not merge this file.
 on:
   workflow_dispatch:
     inputs:
       upload:
-        description: "no = make the video only (download it from the run); unlisted/public = also upload"
         required: true
         type: choice
         default: "no"
-        options:
-          - "no"
-          - unlisted
-          - public
+        options: ["no"]
 permissions:
-  contents: write
-concurrency:
-  group: cmh-bible-cartoon
-  cancel-in-progress: false
+  contents: read
 jobs:
-  bible-cartoon:
+  long-prayer-sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-      - name: Install FFmpeg and Malayalam fonts
-        run: |
+      - run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra fontconfig
-      - name: Cache IndicF5 model
-        uses: actions/cache@v4
+          sudo apt-get install -y ffmpeg libcairo2 fonts-noto-core
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/huggingface
           key: cmh-morning-indicf5-${{ runner.os }}-${{ hashFiles('cmh/weekly_content.py') }}
           restore-keys: |
             cmh-morning-indicf5-${{ runner.os }}-
-      - name: Install Python dependencies
-        run: |
+      - run: |
           python -m pip install --upgrade pip
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/ai4bharat/IndicF5.git
           pip install transformers==4.50.0 "huggingface_hub<1.0" "datasets<4" soundfile numpy
           pip install torchcodec --index-url https://download.pytorch.org/whl/cpu
-          pip install requests pillow google-api-python-client google-auth
-      - name: Generate and publish night prayer
+          pip install requests pillow google-api-python-client google-auth cairocffi opencv-python-headless
+          python -c "import numpy, cv2, cairocffi; from PIL import features; print(numpy.__version__, cv2.__version__, 'raqm', features.check('raqm')); assert features.check('raqm')"
+      - name: Picture test before the slow voice step
+        run: python -u cmh/long_prayer.py --fake 3
+      - name: Voice and video
         env:
           VOICE_ENGINE: indicf5
-          REQUIRE_CLONE: "1"
           NFE_STEPS: "16"
-          PYTHONUNBUFFERED: "1"
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_MODEL: llama-3.3-70b-versatile
-          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           VOICE_REFERENCE_BASE64: ${{ secrets.VOICE_REFERENCE_BASE64 }}
           VOICE_REFERENCE_BASE64_2: ${{ secrets.VOICE_REFERENCE_BASE64_2 }}
           VOICE_REFERENCE_TEXT: ${{ vars.VOICE_REFERENCE_TEXT }}
-          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
-          CMH_YOUTUBE_REFRESH_TOKEN: ${{ secrets.CMH_YOUTUBE_REFRESH_TOKEN }}
-          CMH_YOUTUBE_CHANNEL_ID: ${{ secrets.CMH_YOUTUBE_CHANNEL_ID || vars.CMH_YOUTUBE_CHANNEL_ID || vars.YOUTUBE_CHANNEL_ID }}
-        run: python -u cmh/bible_cartoon.py --upload "${{ inputs.upload }}"
-      - name: Save Bible Cartoon state with safe retry
-        if: success()
         run: |
-          STATE_FILE="cmh/bible_cartoon_state.json"
-          if [ ! -f "$STATE_FILE" ]; then
-            echo "No state file was generated; nothing to save."
-            exit 0
-          fi
-          git config user.name "cmh-state-bot"
-          git config user.email "cmh-state-bot@users.noreply.github.com"
-          git add "$STATE_FILE"
-          if git diff --cached --quiet; then
-            echo "No state changes to save."
-            exit 0
-          fi
-          git commit -m "Save Bible Cartoon progress"
-          # Other independent workflows can update main while this job renders.
-          # Rebase this state-only commit onto the latest main and retry; never force-push.
-          for attempt in 1 2 3 4 5 6 7 8; do
-            git fetch origin main
-            if git rebase origin/main; then
-              if git push origin HEAD:main; then
-                echo "Bible Cartoon state saved successfully."
-                exit 0
-              fi
-            else
-              git rebase --abort || true
-            fi
-            echo "Concurrent update detected on attempt $attempt; retrying."
-            sleep $((attempt * 2))
-          done
-          echo "::warning::Bible Cartoon video/upload completed, but state could not be pushed after 8 safe retries. No force-push was attempted."
-      - name: Upload generated video for review
-        if: always()
-        uses: actions/upload-artifact@v4
+          python -u cmh/long_prayer.py
+          ffmpeg -y -loglevel error -i work_long_prayer/long_night_prayer.mp4 -vf scale=1280:-2 -c:v libx264 -preset veryfast -crf 26 -c:a aac -b:a 96k -movflags +faststart work_long_prayer/long_night_prayer_phone.mp4
+          ls -la work_long_prayer
+          ffmpeg -hide_banner -i work_long_prayer/long_night_prayer.mp4 -af silencedetect=n=-50dB:d=3,volumedetect -vn -f null - 2>&1 | grep -E "Duration|silence_start|_volume"
+      - uses: actions/upload-artifact@v4
         with:
-          name: cmh-bible-cartoon-${{ github.run_id }}
-          path: work_bible_cartoon/bible_cartoon.mp4
+          name: night-prayer-phone-copy
+          path: work_long_prayer/long_night_prayer_phone.mp4
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-prayer-full-hd
+          path: work_long_prayer/long_night_prayer.mp4
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-prayer-voice-lines
+          path: work_long_prayer/voice
           if-no-files-found: ignore
-          retention-days: 3
+          retention-days: 14
