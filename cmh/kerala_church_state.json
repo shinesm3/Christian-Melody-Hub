@@ -7,6 +7,7 @@
     "mary-queen-church",
     "port-kollam-church",
     "sacred-heart-malankara-catholic-church-mylapra",
+    "st-antonys-forane-church-kannamaly",
     "st-francis-fort-kochi"
   ],
   "episodes": {
@@ -65,13 +66,21 @@
       "title": "Sacred Heart Malankara Catholic Church, Mylapra | Sacred Heart Malankara Catholic Church, Mylapra #S",
       "visibility": "public",
       "published_at_utc": "2026-12-26T05:01:17.704001+00:00"
+    },
+    "st-antonys-forane-church-kannamaly": {
+      "video_id": "MGLOzlaFmyw",
+      "url": "https://youtu.be/MGLOzlaFmyw",
+      "staged_at_utc": "2026-12-27T05:08:45.539036+00:00",
+      "title": "കൊച്ചി കണ്ണമാലി സെന്റ് ആന്റണീസ് ഫൊറോനാ പള്ളി ചരിത്രം | St Antony's Forane Church, Kannamaly #Shorts",
+      "visibility": "public",
+      "published_at_utc": "2026-12-27T05:08:45.539036+00:00"
     }
   },
   "pending_public": null,
   "last_published": {
-    "church_id": "sacred-heart-malankara-catholic-church-mylapra",
-    "video_id": "m1GHT5Pjrxs",
-    "url": "https://youtu.be/m1GHT5Pjrxs",
-    "published_at_utc": "2026-12-26T05:01:17.704001+00:00"
+    "church_id": "st-antonys-forane-church-kannamaly",
+    "video_id": "MGLOzlaFmyw",
+    "url": "https://youtu.be/MGLOzlaFmyw",
+    "published_at_utc": "2026-12-27T05:08:45.539036+00:00"
   }
 }
