@@ -36,7 +36,7 @@
     },
     {
       "id": "santa-cruz-basilica-fort-kochi",
-      "approved": false,
+      "approved": true,
       "name": "Santa Cruz Cathedral Basilica",
       "location": "Fort Kochi, Kochi",
       "district": "Ernakulam",
@@ -68,6 +68,9 @@
       ],
       "photos": [
         {
+          "commons": "File:Santa Cruz Basilica in Fort Kochi 06.jpg"
+        },
+        {
           "commons": "File:Santa Cruz Basilica.jpg"
         },
         {
@@ -82,8 +85,7 @@
         {
           "commons": "File:Kathedralbasilika Santa Cruz 2018-04-04a.jpg"
         }
-      ],
-      "blocked_reason": "No licensed photo usable:  not allowed: CC BY-SA 4.0 | {'commons': 'File:Santa Cruz Basilica Kochi.jpg'}: licence not allowed: CC BY-SA 4.0 | {'commons': 'File:Santa Cruz Cathedral 09.jpg'}: licence not allowed: CC BY-SA 4.0 | {'commons': 'File:Kathedralbasilika Santa Cruz 2018-04-04a.jpg'}: licence not allowed: CC BY-SA 4.0"
+      ]
     },
     {
       "id": "st-andrews-basilica-arthunkal",
@@ -122,7 +124,20 @@
           "url": "https://en.wikipedia.org/wiki/St._Andrew%27s_Basilica,_Arthunkal"
         }
       ],
-      "photos": []
+      "photos": [
+        {
+          "commons": "File:St Andrew’s Basilica, Arthunkal.jpg"
+        },
+        {
+          "commons": "File:St Andrew’s Basilica, Arthunkal 2.jpg"
+        },
+        {
+          "commons": "File:A view of St. Andrew's Basilica, Arthunkal.jpg"
+        },
+        {
+          "commons": "File:Side view of St. Andrew's Basilica, Arthunkal 2.jpg"
+        }
+      ]
     },
     {
       "id": "all-saints-church",
