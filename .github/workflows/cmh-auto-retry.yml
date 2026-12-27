@@ -31,7 +31,9 @@ jobs:
           set -euo pipefail
           sleep 30
           for job in $(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[].id'); do
-            gh api "repos/$REPO/actions/jobs/$job/logs" >> run.log
+            # gh refuses to print logs that hold colour codes, so download them with curl instead.
+            curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/actions/jobs/$job/logs" >> run.log
           done
           if [ ! -s run.log ]; then
             echo "::warning::The log could not be read, so the run is not repeated."
