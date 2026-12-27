@@ -154,8 +154,85 @@ def title_tokens(title):
     return [w for w in words if w not in GENERIC_WORDS]
 
 
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+WIKIDATA_API = "https://www.wikidata.org/w/api.php"
+SKIP_SUBCAT = re.compile(r"(interior|inside|altar|statue|painting|grave|cemetery|tomb|procession|feast|people|"
+                         r"festival|perunnal|school|college|convent|logo|map)", re.I)
+
+
+def commons_category(page):
+    """The church's own Commons category, from its Wikidata item (P373). None when there is none."""
+    qid = (page.get("pageprops") or {}).get("wikibase_item")
+    if not qid:
+        return None
+    try:
+        data = get_json(WIKIDATA_API, action="wbgetclaims", format="json", entity=qid, property="P373")
+        for claim in data.get("claims", {}).get("P373", []):
+            value = claim.get("mainsnak", {}).get("datavalue", {}).get("value")
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    except Exception as exc:
+        print(f"  Wikidata lookup failed for {qid}: {exc}", flush=True)
+    return None
+
+
+def category_files(category, limit=150):
+    """Photo files in a Commons category and in its building-related subcategories (one level down)."""
+    files, subcats = [], []
+    cont = {}
+    while len(files) < limit:
+        data = get_json(COMMONS_API, action="query", format="json", list="categorymembers",
+                        cmtitle="Category:" + category, cmtype="file|subcat", cmlimit=200, **cont)
+        for m in data.get("query", {}).get("categorymembers", []):
+            if m.get("ns") == 6:
+                files.append(m["title"])
+            elif m.get("ns") == 14 and not SKIP_SUBCAT.search(m["title"]):
+                subcats.append(m["title"])
+        if "continue" not in data:
+            break
+        cont = data["continue"]
+    for sub in subcats[:3]:
+        if len(files) >= limit:
+            break
+        data = get_json(COMMONS_API, action="query", format="json", list="categorymembers",
+                        cmtitle=sub, cmtype="file", cmlimit=100)
+        files += [m["title"] for m in data.get("query", {}).get("categorymembers", []) if m.get("ns") == 6]
+    return files[:limit]
+
+
+def batch_info(names):
+    """Size, type and licence for up to 50 Commons files per request: {title: {width, height, mime, license}}."""
+    out = {}
+    for i in range(0, len(names), 50):
+        chunk = names[i:i + 50]
+        data = get_json(COMMONS_API, action="query", format="json", titles="|".join(chunk), prop="imageinfo",
+                        iiprop="size|mime|extmetadata", iiextmetadatafilter="LicenseShortName")
+        query = data.get("query", {})
+        renamed = {n["to"]: n["from"] for n in query.get("normalized", [])}
+        for pg in query.get("pages", {}).values():
+            if not pg.get("imageinfo"):
+                continue
+            info = pg["imageinfo"][0]
+            title = renamed.get(pg["title"], pg["title"])
+            out[title] = {"width": info.get("width", 0), "height": info.get("height", 0),
+                          "mime": info.get("mime", ""),
+                          "license": info.get("extmetadata", {}).get("LicenseShortName", {}).get("value", "")}
+    return out
+
+
+def usable_photo_name(name):
+    low = name.lower()
+    return low.endswith((".jpg", ".jpeg", ".png")) and not BAD_IMAGE.search(low) and not cp.NOT_BUILDING_NAME.search(name)
+
+
 def pick_photos(page, title, want=4):
-    """Commons photos for this article: lead image plus images whose file name carries the church's own name."""
+    """Commons photos for this article.
+
+    First the article's lead image and its images whose file name carries the church's own name; then, when that
+    gives too few licence-allowed photos, the files in the church's own Commons category (linked from its
+    Wikidata item), so a church whose article only shows a share-alike photo can still get an allowed one.
+    Every file must be a JPEG/PNG, at least MIN_LONG_SIDE px, with an allowed licence (cp.allowed_license).
+    """
     tokens = title_tokens(title)
     names = []
     lead = page.get("pageimage")
@@ -163,25 +240,49 @@ def pick_photos(page, title, want=4):
         names.append("File:" + lead.replace("_", " "))
     for im in page.get("images", []):
         t = im["title"]
-        low = t.lower()
-        if not low.endswith((".jpg", ".jpeg", ".png")) or BAD_IMAGE.search(low) or t in names:
+        if t in names or not usable_photo_name(t):
             continue
-        if tokens and any(tok in low for tok in tokens):
+        if tokens and any(tok in t.lower() for tok in tokens):
             names.append(t)
-    good = []
-    for name in names[:14]:
+    names = names[:14]
+
+    def check(candidates):
+        good = []
         try:
-            info = cp.commons_info(name)
-            if info["mime"] not in ("image/jpeg", "image/png") or max(info["width"], info["height"]) < cp.MIN_LONG_SIDE:
+            infos = batch_info(candidates)
+        except Exception as exc:
+            print(f"  Commons lookup failed: {exc}", flush=True)
+            return good
+        for name in candidates:
+            info = infos.get(name)
+            if not info or info["mime"] not in ("image/jpeg", "image/png"):
                 continue
-            if not cp.allowed_license(info["license"]):
+            if max(info["width"], info["height"]) < cp.MIN_LONG_SIDE or not cp.allowed_license(info["license"]):
                 continue
             good.append({"commons": name})
-        except Exception:
-            continue          # not on Commons, or a lookup problem: skip this file
-        if len(good) >= want:
-            break
-    return good
+            if len(good) >= want:
+                break
+        return good
+
+    good = check(names) if names else []
+    if len(good) >= 2:
+        return good
+    category = commons_category(page)
+    if not category:
+        return good
+    try:
+        extra = [f for f in category_files(category) if usable_photo_name(f) and f not in names]
+    except Exception as exc:
+        print(f"  Commons category {category} failed: {exc}", flush=True)
+        return good
+    # File names that carry the church's own name first; the category itself already means "this church".
+    extra.sort(key=lambda f: 0 if tokens and any(tok in f.lower() for tok in tokens) else 1)
+    more = check(extra[:100])
+    if more:
+        print(f"  {len(more)} allowed photo(s) found in Commons category '{category}'", flush=True)
+    seen = {g["commons"] for g in good}
+    good += [m for m in more if m["commons"] not in seen]
+    return good[:want]
 
 
 def build_record(title, cat, page, churches):
@@ -222,9 +323,59 @@ def build_record(title, cat, page, churches):
 
 
 def fetch_page(title):
-    data = get_json(WIKI_API, action="query", format="json", titles=title, prop="extracts|images|pageimages",
-                    explaintext=1, exsectionformat="plain", imlimit=60, piprop="name", redirects=1)
+    data = get_json(WIKI_API, action="query", format="json", titles=title, prop="extracts|images|pageimages|pageprops",
+                    explaintext=1, exsectionformat="plain", imlimit=60, piprop="name", ppprop="wikibase_item",
+                    redirects=1)
     return next(iter(data["query"]["pages"].values()))
+
+
+def wikipedia_title(church):
+    for src in church.get("sources", []):
+        url = src.get("url", "")
+        if url.startswith("https://en.wikipedia.org/wiki/"):
+            from urllib.parse import unquote
+            return unquote(url.rsplit("/wiki/", 1)[1]).replace("_", " ")
+    return None
+
+
+def rescue_photos(bank, state, limit=10):
+    """Give churches that have good facts but no allowed photo a second chance with their Commons category.
+
+    Covers unused churches with no photo listed, and churches blocked earlier because every listed photo had a
+    licence that is not allowed. Facts and other fields are left as they are. Returns the number rescued.
+    """
+    used = set(state.get("uploaded_church_ids", []))
+    rescued = tried = 0
+    for c in bank["churches"]:
+        if tried >= limit:
+            break
+        if c["id"] in used or cp.saved_photos(c):
+            continue
+        blocked_for_photo = c.get("approved") is False and c.get("blocked_reason", "").startswith("No licensed photo usable")
+        photoless = c.get("approved", True) is not False and not c.get("photos")
+        if not (blocked_for_photo or photoless):
+            continue
+        title = wikipedia_title(c)
+        if not title:
+            continue
+        tried += 1
+        try:
+            photos = pick_photos(fetch_page(title), re.sub(r",.*$", "", c["name"]))
+        except Exception as exc:
+            print(f"rescue {c['id']}: {exc}", flush=True)
+            continue
+        old = {p.get("commons") for p in c.get("photos", [])}
+        new = [p for p in photos if p["commons"] not in old] if blocked_for_photo else photos
+        if not new:
+            print(f"rescue {c['id']}: no allowed photo found", flush=True)
+            continue
+        c["photos"] = new + [p for p in c.get("photos", []) if p.get("commons") not in {n["commons"] for n in new}]
+        if blocked_for_photo:
+            c["approved"] = True
+            c.pop("blocked_reason", None)
+        rescued += 1
+        print(f"RESCUE {c['id']} | {len(new)} allowed photo(s)", flush=True)
+    return rescued
 
 
 def main():
@@ -252,6 +403,14 @@ def main():
     if have >= args.min_unused:
         print("List is healthy; nothing to add.")
         return
+    if rescue_photos(bank, state):
+        if not args.dry_run:
+            BANK.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        have = unused_count(bank, state)
+        print(f"Unused churches with photos after the photo rescue: {have}", flush=True)
+        if have >= args.min_unused:
+            print("List is healthy after the photo rescue; nothing more to add.")
+            return
 
     candidates, seen = [], set()
     for root in ROOT_CATEGORIES:
